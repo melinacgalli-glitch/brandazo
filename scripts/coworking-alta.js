@@ -7,7 +7,6 @@ const db = admin.firestore(), TS = admin.firestore.Timestamp;
 const CFG = { rooms: DEFAULTS.rooms, hours: DEFAULTS.hours, stepMin: 30, minMin: 120, maxMin: 480 };
 // Reservas que llegaron por mail antes de la agenda (26/11/2026): ocupan su sala desde ya
 const EXISTENTES = [
-  { id: 'mail_cw_20261126_buonfiglio', name: 'Yair Buonfiglio', phone: '3513830114', people: 6, date: '2026-11-27', from: '17:00', to: '20:00' },
   { id: 'mail_cw_20261126_vottero', name: 'Verónica Vottero', phone: '3517551220', people: 4, date: '2026-11-30', from: '15:30', to: '18:30' },
 ];
 const min = s => +s.slice(0, 2) * 60 + +s.slice(3);
