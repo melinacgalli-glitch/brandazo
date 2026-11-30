@@ -116,7 +116,7 @@ _Última actualización: 2026-11-17_
 - 2026-11-26 · Daniela Katch: cargado su email y el permiso para promociones (`source: confirmado-por-melina`, aceptó por WhatsApp; lo confirmó la dueña). Sin contactos duplicados con ese email. El envío de Navidad lo programa la usuaria desde CRM → Ventas.
 - 2026-11-26 · Cargadas a mano 2 reservas de coworking que llegaron solo por mail (la web todavía no avisa a Brandazo): Verónica Vottero (30/11, 4 personas) y Yair Buonfiglio (27/11, 6 personas). Se usó el mismo proceso del servidor que usará la web (`handleContactCapture`, eventId `mail-cw-20261126-*`): Clientes de Cafelito Work, sin email ni permiso de promociones. Si la web reenvía esas reservas, no se duplican (se unen por teléfono).
 
-## 2026-11-26 · Salas de coworking: la reserva de la web bloquea la sala (v1.18.0, pendiente de publicar)
+## 2026-11-26 · Salas de coworking: la reserva de la web bloquea la sala (v1.18.0, publicado el 2026-11-30 con «autorizo»)
 - **Cambio de decisión** (pedido por la usuaria): antes, las reservas las confirmaban las chicas por WhatsApp y Brandazo solo guardaba el contacto. Ahora **la reserva queda hecha al enviarla** y ocupa una sala: la web no ofrece horarios tomados. Motivo: había reservas superpuestas.
 - **Salas:** para 4, 8 y 10 personas (se asigna la más chica que entre y esté libre todo el horario). **Horario:** lun a vie 8:30–20; sáb 9–13 y 17–20; dom 17–20. Bloques de 30 min, reservas de 2 a 8 h, mismo día permitido desde la hora actual, más de 10 personas: no hay sala. Configuración en `tenants/{t}/settings/coworking` (horarios como «08:30-20:00»; Firestore no admite listas dentro de listas).
 - **Sin superposición:** un documento por media hora ocupada (`cwSlots/{sala}_{fecha}_{HHMM}`) creado en la misma transacción que la reserva (`cwReservations`). Dos reservas simultáneas: una gana, la otra recibe `409 SLOT_TAKEN` (probado con 4 a la vez).
@@ -124,5 +124,5 @@ _Última actualización: 2026-11-17_
 - **Con clave** también existe (`/integrations/cafelito/coworking/…`), por si algún día la web carga la clave.
 - La reserva deja a la persona como **Cliente de Cafelito Work** con la reserva en su ficha (mismo proceso que `/contacts`, extraído a `captureCore`). Para coworking la web ya **no** llama a `/contacts`.
 - **CRM → Salas:** agenda por día (grilla en compu, lista por sala en celular), nueva reserva a mano, bloquear sala, mover y cancelar (el horario se libera solo).
-- **Alta:** `scripts/coworking-alta.js` configura las salas (Cafelito y Cafelito pruebas), los sitios públicos, y pasa a la agenda las 2 reservas que llegaron por mail (Yair 27/11 17–20, Verónica 30/11 15:30–18:30). Idempotente.
+- **Alta:** `scripts/coworking-alta.js` configura las salas (Cafelito y Cafelito pruebas), los sitios públicos, y pasa a la agenda la reserva vigente que llegó por mail (Verónica 30/11 15:30–18:30; la de Yair del 27/11 ya había pasado). Idempotente.
 - Documento para la web: `docs/integraciones/cafelito-coworking/README.md`.
