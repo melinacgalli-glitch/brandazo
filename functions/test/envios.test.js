@@ -89,3 +89,14 @@ test('tope diario: lo que no entra sale al día siguiente', async () => {
   await runMailings({ db, Timestamp: TS, fetch: m.fetch, now: () => at('2026-12-03', 8), resend: MAIL, tenantIds: [TID] });
   assert.strictEqual(m.sent.length - 1, 103); assert.strictEqual((await T().collection('mailings').doc('envio-masivo').get()).data().status, 'sent');
 });
+
+test('botón del mail: el que se elige (WhatsApp) o ninguno; nunca los de la primera compra', async () => {
+  const m = mailer();
+  await handleMailing({ kind: 'mail-test', draft: { ...DRAFT, gift: { on: false }, button: { label: 'Escribinos por WhatsApp', url: 'https://wa.me/5493516508980' } } }, ctx(m, NOW));
+  let h = m.sent[0].html; assert.match(h, /href="https:\/\/wa\.me\/5493516508980"/); assert.match(h, /Escribinos por WhatsApp/); assert.doesNotMatch(h, /Hacé tu próximo pedido|Seguinos en Instagram/);
+  await handleMailing({ kind: 'mail-test', draft: { ...DRAFT, gift: { on: false }, button: null } }, ctx(m, NOW));
+  h = m.sent[1].html; assert.doesNotMatch(h, /Hacé tu próximo pedido|Seguinos en Instagram|wa\.me/);
+  const r = await handleMailing({ kind: 'mail-test', draft: { ...DRAFT, button: { label: 'X', url: 'javascript:alert(1)' } } }, ctx(m, NOW)); assert.strictEqual(r.status, 422);
+  const sent = await handleMailing({ kind: 'mail-send', draft: { ...DRAFT, gift: { on: false }, button: { label: 'Escribinos por WhatsApp', url: 'https://wa.me/5493516508980' } }, contactIds: ['dani'], requestId: 'envio-boton-01' }, ctx(m, NOW));
+  assert.strictEqual(sent.body.status, 'sent', 'con la prueba de ese mismo botón, se puede enviar');
+});

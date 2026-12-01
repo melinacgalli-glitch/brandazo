@@ -34,7 +34,7 @@ function cleanCfg(c) {
    Diseño con la identidad de la marca (logo y web de Marca → Cafelito, color terracota del logo). */
 // Paleta de cafelito.com.ar: crema, terracota (logo y botones) y verde (títulos en cursiva)
 const C = { bg: '#F8F4F0', card: '#FFFFFF', ink: '#3B2E2A', soft: '#7D6A64', accent: '#A4675F', accentDark: '#8A524B', green: '#2F5D45', tint: '#F6ECE7', line: '#EADFD8' };
-function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason }) {
+function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, button }) {
   const nm = first(name) || 'hola', serif = "'Cormorant Garamond',Georgia,'Times New Roman',serif", sans = "'Jost','Helvetica Neue',Helvetica,Arial,sans-serif";
   const ig = cfg.instagram || 'cafelito.co';
   const site = web ? (/^https?:\/\//.test(web) ? web : 'https://' + web) : '';
@@ -49,7 +49,10 @@ function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason }
       <td style="font:13px/18px ${sans};color:${C.ink};padding:0 10px"><b>En la web</b><br>escribilo al comprar</td></tr></table>
   </td></tr></table>`;
   const pill = (href, label, solid) => `<tr><td align="center" style="padding:5px 0"><a href="${esc(href)}" style="display:inline-block;white-space:nowrap;min-width:220px;text-align:center;padding:13px 26px;border-radius:999px;font:600 15px ${sans};text-decoration:none;${solid ? `background:${C.accent};color:#FFFFFF;border:1.5px solid ${C.accent}` : `background:transparent;color:${C.green};border:1.5px solid ${C.green}`}">${label}</a></td></tr>`;
-  const CTA = site ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:-4px 0 26px"><tr><td align="center"><table role="presentation" cellspacing="0" cellpadding="0">${pill(site, 'Hacé tu próximo pedido', true)}${pill('https://www.instagram.com/' + ig, 'Seguinos en Instagram', false)}</table></td></tr></table>` : '';
+  const wrapBtn = rows => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:-4px 0 26px"><tr><td align="center"><table role="presentation" cellspacing="0" cellpadding="0">${rows}</table></td></tr></table>`;
+  // button === null: sin botones · button {label,url}: solo ese botón · sin button: los de la primera compra
+  const CTA = button === null ? '' : button && button.url ? wrapBtn(pill(button.url, button.label || 'Ver más', true))
+    : site ? wrapBtn(`${pill(site, 'Hacé tu próximo pedido', true)}${pill('https://www.instagram.com/' + ig, 'Seguinos en Instagram', false)}`) : '';
   const inline = t => esc(t).replace(/\{\{nombre\}\}/g, esc(nm)).replace(/\*\*(.+?)\*\*/g, `<b style="color:${C.ink}">$1</b>`).replace(/\n/g, '<br>');
   let usedGift = false;
   const blocks = cfg.body.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);

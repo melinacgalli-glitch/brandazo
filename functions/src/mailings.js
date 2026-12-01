@@ -29,17 +29,19 @@ function cleanDraft(d, today) {
   d = d && typeof d === 'object' ? d : {}; const g = d.gift && typeof d.gift === 'object' ? d.gift : {}, details = [];
   const draft = { subject: str(d.subject, 200), body: str(d.body, 6000), fromName: str(d.fromName, 60).replace(/[<>"]/g, '') || 'Cafelito',
     replyTo: str(d.replyTo, 200), campaign: str(d.campaign, 80),
+    button: d.button && typeof d.button === 'object' && d.button.url ? { label: str(d.button.label, 40) || 'Ver más', url: str(d.button.url, 500) } : null,
     gift: g.on ? { on: true, pct: Math.trunc(+g.pct), expires: str(g.expires, 10), prefix: (str(g.prefix, 12).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'REGALO') } : { on: false } };
   if (!draft.subject) details.push({ field: 'subject', issue: 'Escribí el asunto' });
   if (!draft.body) details.push({ field: 'body', issue: 'Escribí el texto del mail' });
   if (draft.replyTo && !isEmail(draft.replyTo)) details.push({ field: 'replyTo', issue: 'El email para responder no es válido' });
+  if (draft.button && !/^https:\/\/[^\s<>"']+$/.test(draft.button.url)) details.push({ field: 'button.url', issue: 'El enlace del botón tiene que empezar con https://' });
   if (draft.gift.on) {
     if (!(draft.gift.pct >= 1 && draft.gift.pct <= 90)) details.push({ field: 'gift.pct', issue: 'El descuento va de 1% a 90%' });
     if (!isDate(draft.gift.expires) || draft.gift.expires < today) details.push({ field: 'gift.expires', issue: 'Elegí hasta cuándo vale (hoy o después)' });
   }
   return details.length ? { details } : { draft };
 }
-const hashOf = draft => createHash('sha256').update(JSON.stringify([draft.subject, draft.body, draft.fromName, draft.replyTo, draft.gift])).digest('hex').slice(0, 40);
+const hashOf = draft => createHash('sha256').update(JSON.stringify([draft.subject, draft.body, draft.fromName, draft.replyTo, draft.gift, draft.button || null])).digest('hex').slice(0, 40);
 
 /* Enlace de baja firmado (no se puede armar para otra persona) */
 const unsubKey = mail => createHash('sha256').update('baja:' + String(mail.apiKey || '')).digest();
@@ -61,7 +63,7 @@ const reasonOf = (c) => { const mc = c.marketingConsent || null; if (mc && mc.gr
 
 function render(draft, { name, code, logoUrl, web, unsub }) {
   const cfg = { ...DEFAULT, fromName: draft.fromName, subject: draft.subject, body: draft.body, pct: draft.gift.on ? draft.gift.pct : 0 };
-  return renderMail(cfg, { name, code: draft.gift.on ? code : '', expires: draft.gift.on ? draft.gift.expires : '', logoUrl, web, unsubUrl: unsub,
+  return renderMail(cfg, { name, code: draft.gift.on ? code : '', expires: draft.gift.on ? draft.gift.expires : '', logoUrl, web, unsubUrl: unsub, button: 'button' in draft ? draft.button : undefined,
     reason: `Te llega este mail porque aceptaste recibir novedades de ${draft.fromName}.` });
 }
 

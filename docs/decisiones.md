@@ -126,3 +126,8 @@ _Última actualización: 2026-11-17_
 - **CRM → Salas:** agenda por día (grilla en compu, lista por sala en celular), nueva reserva a mano, bloquear sala, mover y cancelar (el horario se libera solo).
 - **Alta:** `scripts/coworking-alta.js` configura las salas (Cafelito y Cafelito pruebas), los sitios públicos, y pasa a la agenda la reserva vigente que llegó por mail (Verónica 30/11 15:30–18:30; la de Yair del 27/11 ya había pasado). Idempotente.
 - Documento para la web: `docs/integraciones/cafelito-coworking/README.md`.
+
+## 2026-12-01 · Envíos a grupos: el botón del mail se elige (v1.18.1)
+- Problema: el envío a grupos usaba el diseño del mail de primera compra y metía siempre «Hacé tu próximo pedido» y «Seguinos en Instagram», que no tenían sentido en otros mensajes (p. ej. recordatorio a la organizadora de un evento).
+- Ahora en el paso 2 se elige **«Botón del mail»**: *Escribinos por WhatsApp* (número del negocio, se recuerda en `M().waNumber`; enlace `https://wa.me/…`), *Otro botón* (texto + enlace https) o *Sin botón*. El botón es parte del contenido probado (cambia la huella: hace falta otra prueba). La automatización de primera compra queda igual.
+- Primer uso: recordatorio a Dani (Daniela Katch) por su evento «Friends · Coffee, English Conversation & Games», jueves 3/12 18:30–20:00 en Cafelito (ficha del evento corregida ese día: figuraba 28/11 10:00).

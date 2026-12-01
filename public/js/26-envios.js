@@ -34,6 +34,9 @@ function envForm(ids,segName){
         <span class="hint small muted">{{nombre}} pone el nombre de cada persona · {{regalo}} pone el código (si no lo ponés, va al final) · **así** queda en negrita · una línea en blanco separa párrafos.</span><span class="err" role="alert"></span></div>
       <label class="env-tog"><input type="checkbox" id="envgift"> Incluir un código de regalo personal (uno distinto por persona, de un solo uso)</label>
       <div id="envgiftf" class="form-grid" hidden>${F('envpct','Descuento (%)','type="number" min="1" max="90" value="10"')}${F('envexp','Vale hasta',`type="date" value="${iso(eom)}"`)}${F('envpre','Empieza con','maxlength="12" value="REGALO" style="text-transform:uppercase"','Ej.: NAVIDAD → NAVIDAD-7KQ2')}</div>
+      <div class="field"><label for="envbtn">Botón del mail</label><select class="select" id="envbtn"><option value="wa">Escribinos por WhatsApp</option><option value="link">Otro botón (texto y enlace)</option><option value="none">Sin botón</option></select><span class="err" role="alert"></span></div>
+      <div id="envbtnwa" class="form-grid">${F('envwa','WhatsApp del negocio',`inputmode="tel" maxlength="30" value="${esc(M().waNumber||'')}" placeholder="Ej.: +54 9 351 650-8980"`)}${F('envwat','Texto del botón','maxlength="40" value="Escribinos por WhatsApp"')}</div>
+      <div id="envbtnlk" class="form-grid" hidden>${F('envlkt','Texto del botón','maxlength="40" placeholder="Ej.: Ver la carta"')}${F('envlku','Enlace','maxlength="500" placeholder="https://"')}</div>
       <div class="field"><label for="envcamp">Campaña (opcional, para medir lo que vende)</label><select class="select" id="envcamp"><option value="">Sin campaña</option>${camps.map(c=>`<option value="${esc(typeof campCode==='function'?campCode(c):c.utm||c.id)}">${esc(c.name)}</option>`).join('')}</select></div>
     </section>
     <section class="env-step"><h4><span class="env-n">3</span>Prueba</h4><p class="small" style="margin:0 0 8px">Te llega a vos tal cual, con un código de muestra que no sirve para comprar. Sin prueba no se puede enviar; si cambiás algo, hace falta otra.</p>
@@ -47,9 +50,12 @@ function envForm(ids,segName){
     </section>`,
     `<button class="btn" data-close>Cancelar</button>${envAdmin()?`<button class="btn btn-primary" id="envsend" disabled>Enviar</button>`:''}`);
   const draft=()=>({ subject:$('#envsub').value.trim(), body:$('#envbody').value.trim(), fromName:$('#envfrom').value.trim(), replyTo:$('#envreply').value.trim(), campaign:$('#envcamp').value,
-    gift:$('#envgift').checked?{on:true,pct:+$('#envpct').value,expires:$('#envexp').value,prefix:$('#envpre').value.trim().toUpperCase()}:{on:false} });
+    gift:$('#envgift').checked?{on:true,pct:+$('#envpct').value,expires:$('#envexp').value,prefix:$('#envpre').value.trim().toUpperCase()}:{on:false}, button:envBtn() });
+  const envBtn=()=>{ const m=$('#envbtn').value; if(m==='none') return null;
+    if(m==='wa'){ let d=$('#envwa').value.replace(/\D/g,''); if(d.length===10) d='549'+d; else if(/^54(?!9)/.test(d)&&d.length===12) d='549'+d.slice(2); return d?{label:$('#envwat').value.trim()||'Escribinos por WhatsApp',url:'https://wa.me/'+d}:{label:'',url:'falta'}; }
+    return {label:$('#envlkt').value.trim(),url:$('#envlku').value.trim()}; };
   const key=()=>JSON.stringify(draft());
-  const errs={subject:'#envsub',body:'#envbody',replyTo:'#envreply','gift.pct':'#envpct','gift.expires':'#envexp'};
+  const errs={subject:'#envsub',body:'#envbody',replyTo:'#envreply','gift.pct':'#envpct','gift.expires':'#envexp','button.url':'#envbtn'};
   const showErr=j=>{ const d=(j.error&&j.error.details)||[]; d.forEach(x=>{ const el=$(errs[x.field]); if(el) fieldErr(el,x.issue); }); if(!d.length) toast((j.error&&j.error.message)||'No se pudo. Probá de nuevo.'); };
   const upd=()=>{ const ok=st.aud&&st.aud.ok.length, tested=st.testFor===key(), later=$('input[name=envwhen]:checked').value==='later';
     $('#envat').hidden=!later; $('#envwhenhint').hidden=!later;
@@ -59,6 +65,8 @@ function envForm(ids,segName){
     $('#envsendmsg').innerHTML=!ok?'':!tested?'<span class="muted">Primero mandate la prueba.</span>':''; };
   ['#envsub','#envbody','#envfrom','#envreply','#envpct','#envexp','#envpre','#envcamp','#envgift','#envat'].forEach(s=>{ const e=$(s); if(e){ e.addEventListener('input',upd); e.addEventListener('change',upd); } });
   $('#envgift').addEventListener('change',()=>{ $('#envgiftf').hidden=!$('#envgift').checked; });
+  $('#envbtn').addEventListener('change',()=>{ const m=$('#envbtn').value; $('#envbtnwa').hidden=m!=='wa'; $('#envbtnlk').hidden=m!=='link'; });
+  ['#envbtn','#envwa','#envwat','#envlkt','#envlku'].forEach(s=>{ const e=$(s); e.addEventListener('input',upd); e.addEventListener('change',upd); });
   $$('input[name=envwhen]').forEach(r=>r.onchange=upd);
   envPost({kind:'mail-audience',contactIds:ids}).then(({ok,j})=>{ const box=$('#envaud'); if(!box) return; if(!ok){ box.textContent=(j.error&&j.error.message)||'No se pudo revisar.'; return; }
     st.aud=j; const out=[...j.noConsent.map(p=>[p,'no aceptó promociones']),...j.noEmail.map(p=>[p,'sin email']),...j.unsub.map(p=>[p,'pidió no recibir más']),...j.missing.map(p=>[p,'ya no existe'])];
@@ -68,9 +76,9 @@ function envForm(ids,segName){
       ${!j.ok.length?'<div class="alert alert-warn" style="margin-top:8px">Nadie de este grupo puede recibirlo: tienen que haber aceptado promociones y tener email (se carga en su ficha).</div>':''}
       ${j.ok.length>j.dailyMax?`<p class="small muted">Son más de ${j.dailyMax}: el plan gratis de mails manda hasta ${j.dailyMax} por día; el resto sale los días siguientes, solo.</p>`:''}`;
     upd(); });
-  $('#envtest').onclick=async()=>{ const b=$('#envtest'); b.classList.add('is-loading'); b.disabled=true; const k=key();
+  $('#envtest').onclick=async()=>{ if($('#envbtn').value==='wa'&&$('#envwa').value.replace(/\D/g,'').length<8){ fieldErr($('#envwa'),'Escribí el WhatsApp del negocio'); return; } const b=$('#envtest'); b.classList.add('is-loading'); b.disabled=true; const k=key();
     const {ok,j}=await envPost({kind:'mail-test',draft:draft()}); b.classList.remove('is-loading'); b.disabled=false;
-    if(!ok){ showErr(j); return; } st.testFor=k; layerDirty=true; upd(); toast(`Prueba enviada a ${j.sentTo}`); };
+    if(!ok){ showErr(j); return; } st.testFor=k; layerDirty=true; upd(); if($('#envbtn').value==='wa'&&$('#envwa').value.trim()) M().waNumber=$('#envwa').value.trim(); toast(`Prueba enviada a ${j.sentTo}`); };
   const sb=$('#envsend'); if(sb) sb.onclick=async()=>{
     const later=$('input[name=envwhen]:checked').value==='later', at=$('#envat').value;
     if(later&&!at){ fieldErr($('#envat'),'Elegí día y hora'); toast('Elegí día y hora del envío'); return; }
