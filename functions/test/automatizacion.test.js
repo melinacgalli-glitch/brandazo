@@ -56,3 +56,13 @@ test('solo Dueño o Admin cambian la configuración; el texto se arma con nombre
   const { html } = renderMail(cleanCfg({}), { name: 'juana pérez', code: 'GRACIAS-AB12', expires: '2026-12-31' });
   assert.match(html, /¡Hola, Juana!/); assert.match(html, /GRACIAS-AB12/); assert.match(html, /respondé «BAJA»/);
 });
+
+test('cuenta el día REAL de retiro: retiró antes de lo agendado → el mail sale al día siguiente del retiro real', async () => {
+  await T().collection('contacts').doc('ant').set({ name: 'Ana Anticipada', email: 'ana@example.com' });
+  await order('o-ant', { contactId: 'ant', status: 'picked_up', pickup: { date: '2026-12-10' }, statusAt: TS.fromMillis(at('2026-12-02', 12)), paidAt: TS.fromMillis(at('2026-12-01', 10)) });
+  await T().collection('contacts').doc('vieja').set({ name: 'Compra Vieja', email: 'vieja@example.com' });
+  await order('o-vieja', { contactId: 'vieja', status: 'picked_up', pickup: { date: '2026-11-21' }, statusAt: TS.fromMillis(at('2026-12-02', 1)), paidAt: TS.fromMillis(at('2026-11-20', 10)) });
+  const m = mailer(); await run(m, '2026-12-03', 10);
+  assert.deepStrictEqual(m.sent.map(x => x.to[0]), ['ana@example.com'], 'a Ana sí (retiró el 2/12, aunque tenía agendado el 10/12)');
+  assert.ok(!(await T().collection('autoSends').doc('primera-compra_vieja').get()).exists, 'la compra con retiro agendado antes de activarla sigue afuera aunque se marque retirada después');
+});

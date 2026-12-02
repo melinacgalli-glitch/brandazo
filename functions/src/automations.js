@@ -104,8 +104,10 @@ async function runAutomations(deps) {
     const orders = (await T.collection('orders').where('brand', '==', cfg.unit).get()).docs.map(d => ({ id: d.id, ...d.data() }));
     const counted = orders.filter(o => o.status === 'paid' || o.status === 'picked_up');
     for (const o of counted) {
-      const pick = (o.pickup && o.pickup.date) || (o.status === 'picked_up' && o.statusAt ? isoLocal(o.statusAt.toMillis()) : '');
-      if (!pick || pick >= today || (cfg.since && pick < cfg.since) || !o.contactId) continue;            // al día siguiente del retiro
+      // Día del retiro: el REAL si se marcó retirado; si no, el agendado. Las compras con retiro agendado antes de activarla quedan afuera.
+      const sched = (o.pickup && o.pickup.date) || '', real = o.status === 'picked_up' && o.statusAt ? isoLocal(o.statusAt.toMillis()) : '';
+      const pick = real || sched;
+      if (!pick || pick >= today || (cfg.since && (sched || pick) < cfg.since) || !o.contactId) continue;  // al día siguiente del retiro
       const mine = counted.filter(x => x.contactId === o.contactId).sort((a, b) => ((a.paidAt && a.paidAt.toMillis()) || 0) - ((b.paidAt && b.paidAt.toMillis()) || 0));
       if (mine[0].id !== o.id) continue;                                                                   // solo la primera compra
       const sendRef = T.collection('autoSends').doc(`${KEY}_${o.contactId}`);
