@@ -138,3 +138,4 @@ _Última actualización: 2026-11-17_
 - Rodrigo García (TR-Z4ER5Z3, sin pago de MP): compra real confirmada.
 - **Carga histórica** desde la Actividad de Mercado Pago (opción B, sin comprador): 8 tortas del 21/8 al 14/10, $ 474.000, ids `MP-<operación>` (no se duplican), estado retirado, `source.historic: true`. Las «Venta con código QR» de septiembre no son tortas: no se cargaron.
 - Total Cakes en el CRM: 14 tortas — Torta Matilda 3, Torta Tiramisú 3, Red Velvet 2, Pistacho & Frambuesa 2, Lemon Rouge 2, Chajá 1.
+- 2026-12-02 · Mail de primera compra: «al día siguiente del retiro» usa el **día real** en que se marcó retirado (si no se marcó, el agendado). El corte «desde la activación» sigue mirando el retiro **agendado**, para que compras viejas marcadas como retiradas tarde (p. ej. Luisina) no reciban el mail. Publicado (función `automatizaciones`).
