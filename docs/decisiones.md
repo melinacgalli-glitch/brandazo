@@ -131,3 +131,10 @@ _Última actualización: 2026-11-17_
 - Problema: el envío a grupos usaba el diseño del mail de primera compra y metía siempre «Hacé tu próximo pedido» y «Seguinos en Instagram», que no tenían sentido en otros mensajes (p. ej. recordatorio a la organizadora de un evento).
 - Ahora en el paso 2 se elige **«Botón del mail»**: *Escribinos por WhatsApp* (número del negocio, se recuerda en `M().waNumber`; enlace `https://wa.me/…`), *Otro botón* (texto + enlace https) o *Sin botón*. El botón es parte del contenido probado (cambia la huella: hace falta otra prueba). La automatización de primera compra queda igual.
 - Primer uso: recordatorio a Dani (Daniela Katch) por su evento «Friends · Coffee, English Conversation & Games», jueves 3/12 18:30–20:00 en Cafelito (ficha del evento corregida ese día: figuraba 28/11 10:00).
+
+## 2026-12-02 · Tortas: correcciones y carga histórica (datos)
+- Catalina Bellezze: la carga manual MAN-mwqld2kgef5u (21/11) duplicaba su compra web (MP 189815935705). Confirmado por la usuaria (compró una): manual **cancelada** (queda en la historia). Causa: la carga manual no tenía n.º de pago, y la unión con el pedido web es solo por ese número.
+- Mayra Montoya: su pedido se marcó «retirado» por error; vuelto a «Pagado · por retirar» (retira 5/12).
+- Rodrigo García (TR-Z4ER5Z3, sin pago de MP): compra real confirmada.
+- **Carga histórica** desde la Actividad de Mercado Pago (opción B, sin comprador): 8 tortas del 21/8 al 14/10, $ 474.000, ids `MP-<operación>` (no se duplican), estado retirado, `source.historic: true`. Las «Venta con código QR» de septiembre no son tortas: no se cargaron.
+- Total Cakes en el CRM: 14 tortas — Torta Matilda 3, Torta Tiramisú 3, Red Velvet 2, Pistacho & Frambuesa 2, Lemon Rouge 2, Chajá 1.
