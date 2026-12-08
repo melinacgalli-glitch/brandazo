@@ -9,6 +9,7 @@ const put = (p, d) => fetch(`${FS}/${p}`, { method: 'PATCH', headers: H, body: J
 const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails.push(m); };
 (async () => {
   const EMAIL = 'duena@cafelito.test', NOW = new Date();
+  const pad = n => String(n).padStart(2, '0'), MES1 = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}-01`, HOY = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}-${pad(NOW.getDate())}`;
   await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante' }, { name: 'Cafelito Cakes' }, { name: 'Cafelito Work' }, { name: 'Cafelito Academy' }, { name: 'Cafelito Coffee House' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
@@ -23,8 +24,8 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   await op('op2', { stage: 'en-negociacion', contactId: 'c2', title: 'Corporativo · Azafrán', event: { type: 'Corporativo', date: '2030-02-01', guests: 100 }, estimate: { brandazoSubtotalMinor: 67000000 } });
   await op('op3', { stage: 'perdida', contactId: 'c2', title: 'Boda · Azafrán', lostReason: 'Precio', estimate: { brandazoSubtotalMinor: 164500000 } });
   await put('tenants/cafelito/orders/P-1', { orderId: 'P-1', brand: 'Cafelito Cakes', contactId: 'c3', customerName: 'Catalina Paz', items: [{ name: 'Torta Tiramisú', quantity: 1, unitPriceMinor: 6000000 }], totalMinor: 6000000, status: 'paid', counted: true, paidAt: NOW, statusAt: NOW, updatedAt: NOW, createdAt: NOW, pickup: { date: '2030-01-05' }, history: [], warnings: [] });
-  await put('tenants/cafelito/subscriptions/s1', { brand: 'Cafelito Work', contactId: 'c4', customerName: 'Sofía Ruiz', planName: 'Escritorio flexible', priceMinor: 3550000, status: 'active', startDate: '2026-11-01', updatedAt: NOW, createdAt: NOW });
-  await put('tenants/cafelito/enrollments/e1', { brand: 'Cafelito Academy', contactId: 'c3', customerName: 'Catalina Paz', courseName: 'Barismo inicial', amountMinor: 8000000, status: 'paid', paidDate: '2026-11-20', updatedAt: NOW, createdAt: NOW });
+  await put('tenants/cafelito/subscriptions/s1', { brand: 'Cafelito Work', contactId: 'c4', customerName: 'Sofía Ruiz', planName: 'Escritorio flexible', priceMinor: 3550000, status: 'active', startDate: MES1, updatedAt: NOW, createdAt: NOW });
+  await put('tenants/cafelito/enrollments/e1', { brand: 'Cafelito Academy', contactId: 'c3', customerName: 'Catalina Paz', courseName: 'Barismo inicial', amountMinor: 8000000, status: 'paid', paidDate: HOY, updatedAt: NOW, createdAt: NOW });
 
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message));

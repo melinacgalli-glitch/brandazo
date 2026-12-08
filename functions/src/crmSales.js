@@ -49,10 +49,13 @@ async function handleSale(b, { deps, user, by, tenantRef }) {
 
   if (b.kind === 'subscription' || b.kind === 'enrollment') {
     const isSub = b.kind === 'subscription', d = (isSub ? b.sub : b.enr) || {}, details = [];
+    // Servicio de pago único (p. ej. una consultoría): mismo registro que un curso, con su moneda y forma de pago
+    const isSvc = !isSub && d.type === 'servicio', cur = isSvc && d.currency === 'USD' ? 'USD' : 'ARS';
+    const payMethod = isSvc ? (['transferencia', 'mercadopago', 'efectivo', 'otro'].includes(d.payMethod) ? d.payMethod : 'transferencia') : null, payRef = isSvc ? str(d.payRef, 80) || null : null;
     const ct = checkContact(b.contact || {}, details), brand = str(b.brand, 120) || (isSub ? 'Cafelito Work' : 'Cafelito Academy');
     const ext = mpId(isSub ? d.mpSubscriptionId : d.paymentId), price = money(isSub ? d.priceMinor : d.amountMinor);
     const label = str(isSub ? d.planName : d.courseName, 160), date = str(isSub ? d.startDate : d.paidDate, 10);
-    if (!label) details.push({ field: isSub ? 'sub.planName' : 'enr.courseName', issue: isSub ? 'Elegí el plan' : 'Elegí el curso' });
+    if (!label) details.push({ field: isSub ? 'sub.planName' : 'enr.courseName', issue: isSub ? 'Elegí el plan' : isSvc ? 'Elegí el servicio' : 'Elegí el curso' });
     if (!price) details.push({ field: isSub ? 'sub.priceMinor' : 'enr.amountMinor', issue: 'Revisá el importe' });
     if (!isDate(date)) details.push({ field: isSub ? 'sub.startDate' : 'enr.paidDate', issue: isSub ? 'Elegí la fecha de alta' : 'Elegí la fecha de pago' });
     else if (!isSub && date > today) details.push({ field: 'enr.paidDate', issue: 'La fecha de pago no puede ser futura' });
@@ -66,14 +69,14 @@ async function handleSale(b, { deps, user, by, tenantRef }) {
     const out = await deps.db.runTransaction(async tx => {
       const [exist, dup] = await Promise.all([tx.get(ref), dupQ ? tx.get(dupQ) : null]);
       if (exist.exists || (dup && !dup.empty)) return { dup: true };
-      const cl = await upsertClient(tx, tenantRef, ct, brand, { ...source, channel: `Carga manual · ${isSub ? 'Suscripción' : 'Inscripción'}` }, at, isSub ? 'subCount' : 'enrollCount', deps);
+      const cl = await upsertClient(tx, tenantRef, ct, brand, { ...source, channel: `Carga manual · ${isSub ? 'Suscripción' : isSvc ? 'Servicio' : 'Inscripción'}` }, at, isSub ? 'subCount' : isSvc ? 'serviceCount' : 'enrollCount', deps);
       const common = { brand, contactId: cl.ref.id, customerName: cl.contact ? cl.contact.name : ct.name, utmCampaign: utm, attribution: utm ? { utmCampaign: utm } : null, notes: str(d.notes, 1000), source, createdAt: at, updatedAt: at };
       if (isSub) tx.set(ref, { ...common, planId: str(d.planId, 60) || null, planName: label, priceMinor: price, currency: 'ARS', startDate: date, startMonth: date.slice(0, 7), status: 'active', statusDate: date, cancelledDate: null,
         mpSubscriptionId: ext || null, history: [{ status: 'active', date, at: now.toISOString(), by }] });
-      else tx.set(ref, { ...common, courseId: str(d.courseId, 60) || null, courseName: label, courseStart: cs || null, courseEnd: ce || null, amountMinor: price, currency: 'ARS', paidDate: date, paidMonth: date.slice(0, 7),
+      else tx.set(ref, { ...common, courseId: str(d.courseId, 60) || null, courseName: label, courseStart: cs || null, courseEnd: ce || null, amountMinor: price, currency: cur, ...(isSvc ? { type: 'servicio', payMethod, payRef } : {}), paidDate: date, paidMonth: date.slice(0, 7),
         paidAt: deps.Timestamp.fromDate(new Date(date + 'T12:00:00-03:00')), status: 'paid', counted: true, paymentId: ext || null, history: [{ status: 'paid', date, at: now.toISOString(), by }] });
       cl.write();
-      tx.set(tenantRef.collection('audit').doc(), { at, by: user.uid, byName: by, action: isSub ? 'suscripcion-manual' : 'inscripcion-manual', recordId: ref.id, contactId: cl.ref.id });
+      tx.set(tenantRef.collection('audit').doc(), { at, by: user.uid, byName: by, action: isSub ? 'suscripcion-manual' : isSvc ? 'servicio-manual' : 'inscripcion-manual', recordId: ref.id, contactId: cl.ref.id });
       return { id: ref.id, contactId: cl.ref.id, match: cl.contact ? 'existing' : 'new', existingName: cl.contact ? cl.contact.name : null };
     });
     if (out.dup) return fail(409, 'ALREADY_EXISTS', 'Eso ya está cargado (mismo n.º de Mercado Pago).', [{ field: isSub ? 'sub.mpSubscriptionId' : 'enr.paymentId', issue: 'Ya hay una carga con este n.º de Mercado Pago' }]);

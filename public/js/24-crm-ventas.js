@@ -9,7 +9,10 @@ const VN={ q:'', unit:'', st:'', kind:'', per:'todo', mode:'op', sort:'date', di
 const vnSegs=()=>{ const m=M(); m.segments=m.segments||[]; return m.segments; };
 const vnSegSet=()=>{ const g=VN.seg&&vnSegs().find(x=>x.id===VN.seg); return g?new Set(g.contactIds):null; };
 const VN_ST={n:['Nueva','n'],c:['En curso','c'],g:['Ganada','g'],p:['Perdida / Cancelada','p']};
-const VN_KIND={cot:'Cotización',ped:'Pedido de la tienda',sus:'Suscripción',ins:'Inscripción'};
+const VN_KIND={cot:'Cotización',ped:'Pedido de la tienda',sus:'Suscripción',ins:'Inscripción',srv:'Servicio'};
+/* Importes con su moneda: lo que se vende en dólares se muestra y se suma en dólares, nunca junto con los pesos */
+const vnFmt=(m,cur)=>cur==='USD'?'USD '+((m||0)/100).toLocaleString('es-AR',{maximumFractionDigits:2}):evMoney(m||0);
+const vnBoth=(ars,usd,dash)=>[ars||!usd?(dash&&!ars?'—':evMoney(ars)):null,usd?vnFmt(usd,'USD'):null].filter(Boolean).join(' · ');
 const vnMs=t=>t&&t.toMillis?t.toMillis():t?Date.parse(t):0;
 const vnIso=ms=>ms?new Date(ms-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10):'';
 function vnReady(){ evListen(); shListen(); lcListen(SB); lcListen(EN); return EV.loaded&&EV.contactsLoaded&&SH.loaded&&SB.loaded&&EN.loaded; }
@@ -35,6 +38,9 @@ function vnOps(){
   EN.items.forEach(x=>{ const st=x.status==='paid'?'g':'p', [sl]=ENR_ST[x.status]||[x.status];
     out.push({id:'e-'+x.id,kind:'ins',contactId:x.contactId,cli:x.customerName||'',unit:x.brand||'',prod:`Curso · ${x.courseName}`,st,sub:sl,amt:x.amountMinor||0,paid:st==='g'?(x.amountMinor||0):0,recur:false,
       date:Date.parse((x.paidDate||'')+'T12:00:00')||vnMs(x.createdAt),src:'Inscripción',camp:x.utmCampaign||'',late:false,next:'',act:null,open:()=>evContacto(x.contactId)}); });
+  SVC.items.forEach(x=>{ const st=x.status==='paid'?'g':'p', [sl]=ENR_ST[x.status]||[x.status];
+    out.push({id:'v-'+x.id,kind:'srv',cur:x.currency==='USD'?'USD':'ARS',contactId:x.contactId,cli:x.customerName||'',unit:x.brand||'',prod:`Servicio · ${x.courseName}`,st,sub:st==='g'?'Pagado'+(x.payMethod==='transferencia'?' por transferencia':''):sl,amt:x.amountMinor||0,paid:st==='g'?(x.amountMinor||0):0,recur:false,
+      date:Date.parse((x.paidDate||'')+'T12:00:00')||vnMs(x.createdAt),src:'Servicio',camp:x.utmCampaign||'',late:false,next:'',act:null,open:()=>evContacto(x.contactId)}); });
   return out;
 }
 function vnRange(){ const d=new Date(), y=d.getFullYear(), m=d.getMonth();
@@ -43,8 +49,9 @@ function vnFilter(ops){ const r=vnRange(), q=VN.q.toLowerCase();
   const sg=vnSegSet();
   return ops.filter(o=>(!sg||sg.has(o.contactId))&&(!VN.unit||o.unit===VN.unit)&&(!VN.st||o.st===VN.st)&&(!VN.kind||o.kind===VN.kind)&&(!r||(o.date>=r[0].getTime()&&o.date<r[1].getTime()))&&(!q||`${o.cli} ${o.prod} ${o.unit}`.toLowerCase().includes(q))); }
 const vnShort=u=>String(u||'').replace(/^Cafelito /,'')||'—';
-function vnTotals(ops){ const g=ops.filter(o=>o.st==='g'&&!o.recur&&o.kind!=='sus');
-  return { cob:ops.reduce((a,o)=>a+o.paid,0), vend:g.reduce((a,o)=>a+o.amt,0), juego:ops.filter(o=>o.st==='n'||o.st==='c').reduce((a,o)=>a+o.amt,0), mens:ops.filter(o=>o.recur).reduce((a,o)=>a+o.amt,0) }; }
+function vnTotals(ops){ const one=l=>{ const g=l.filter(o=>o.st==='g'&&!o.recur&&o.kind!=='sus');
+    return { cob:l.reduce((a,o)=>a+o.paid,0), vend:g.reduce((a,o)=>a+o.amt,0), juego:l.filter(o=>o.st==='n'||o.st==='c').reduce((a,o)=>a+o.amt,0), mens:l.filter(o=>o.recur).reduce((a,o)=>a+o.amt,0) }; };
+  return { ...one(ops.filter(o=>o.cur!=='USD')), usd:one(ops.filter(o=>o.cur==='USD')) }; }
 function vVentas(){
   if(!vnReady()) return `<div class="card empty"><p class="muted">Cargando ventas…</p></div>`;
   const all=vnOps(), units=[...new Set([...S.brands.map(b=>b.name),...all.map(o=>o.unit).filter(Boolean)])];
@@ -63,12 +70,12 @@ function vnOperaciones(ops){
   const k=VN.sort, d=VN.dir, key={date:o=>o.date,cli:o=>o.cli.toLowerCase(),st:o=>o.st,unit:o=>o.unit,prod:o=>o.prod.toLowerCase(),amt:o=>o.amt}[k]||(o=>o.date);
   ops.sort((a,b)=>{ const x=key(a), y=key(b); return x<y?-d:x>y?d:0; });
   const t=vnTotals(ops), th=(id,l,cls='')=>`<th class="${cls}"><button class="vn-sort" data-vnsort="${id}">${l}${VN.sort===id?(VN.dir>0?' ↑':' ↓'):''}</button></th>`;
-  const money=o=>!o.amt?'<span class="muted small">Sin importe</span>':o.st==='p'?`<span class="muted" style="text-decoration:line-through">${evMoney(o.amt)}</span>`:o.st==='g'?`<b>${evMoney(o.amt)}</b>${o.recur?'<span class="vn-sl">por mes</span>':''}`:`<span class="muted">${evMoney(o.amt)}</span><span class="vn-sl">posible</span>`;
+  const money=o=>!o.amt?'<span class="muted small">Sin importe</span>':o.st==='p'?`<span class="muted" style="text-decoration:line-through">${vnFmt(o.amt,o.cur)}</span>`:o.st==='g'?`<b>${vnFmt(o.amt,o.cur)}</b>${o.recur?'<span class="vn-sl">por mes</span>':''}`:`<span class="muted">${vnFmt(o.amt,o.cur)}</span><span class="vn-sl">posible</span>`;
   const rows=ops.map(o=>`<tr data-vnop="${esc(o.id)}">${vnChk(o.contactId,o.cli)}<td><b>${esc(o.cli||'Sin nombre')}</b><span class="vn-sl">${esc([o.src,o.date?evDate(vnIso(o.date)):''].filter(Boolean).join(' · '))}</span></td>
     <td><span class="vn-st ${o.st}">${VN_ST[o.st][0]}</span><span class="vn-sl ${o.late?'vn-late':''}">${esc(o.sub)}</span></td>
     <td class="hide-m"><span class="vn-unit">${esc(vnShort(o.unit))}</span></td><td class="small vn-prod">${esc(o.prod)}</td>
     <td class="num">${money(o)}</td><td class="vn-next">${o.act?`<button class="btn btn-sm ${o.late?'btn-primary':''}" data-vnact="${esc(o.id)}">${esc(o.act[0])}</button>`:''}${o.next?`<span class="vn-sl">${esc(o.next)}</span>`:''}</td></tr>`).join('');
-  const tot=`<div class="vn-tot"><span>Cobrado <b>${evMoney(t.cob)}</b></span><span>Vendido <b>${evMoney(t.vend)}</b></span><span>En juego <b>${evMoney(t.juego)}</b></span><span>Mensual fijo <b>${t.mens?evMoney(t.mens):'—'}</b></span><span class="muted">${ops.length} ${ops.length===1?'operación':'operaciones'}</span></div>`;
+  const tot=`<div class="vn-tot"><span>Cobrado <b>${vnBoth(t.cob,t.usd.cob)}</b></span><span>Vendido <b>${vnBoth(t.vend,t.usd.vend)}</b></span><span>En juego <b>${vnBoth(t.juego,t.usd.juego)}</b></span><span>Mensual fijo <b>${t.mens?evMoney(t.mens):'—'}</b></span><span class="muted">${ops.length} ${ops.length===1?'operación':'operaciones'}</span></div>`;
   if(!ops.length) return `<div class="card empty"><div class="eico">${ic('dollar')}</div><h3>No hay ventas con estos filtros</h3><p class="muted small">Probá con otra unidad, otro estado u otro período.</p></div>`;
   return `<div class="card vn-card"><div class="table-wrap"><table class="t vn-t"><thead><tr>${vnChkAll(ops.map(o=>o.contactId))}${th('cli','Cliente')}${th('st','Estado')}${th('unit','Unidad','hide-m')}${th('prod','Producto o servicio')}${th('amt','Importe','num')}<th>Próximo paso</th></tr></thead><tbody>${rows}</tbody></table></div>${tot}</div>`;
 }
@@ -79,15 +86,15 @@ function vnClientes(all){
   let list=[...by.values()].map(p=>{ const c=p.c||{}, won=p.ops.filter(o=>o.st==='g'), units=[...new Set(p.ops.map(o=>o.unit).filter(Boolean))];
     const u=units.length?units:(c.tags||[]).filter(x=>S.brands.some(b=>b.name===x));
     const open=p.ops.filter(o=>o.st==='n'||o.st==='c'), pend=won.filter(o=>o.act);
-    return {id:p.id,name:c.name||(p.ops[0]||{}).cli||'Sin nombre',type:won.length||c.type==='Cliente'?'Cliente':'Lead',units:u,buys:won.length,total:p.ops.reduce((a,o)=>a+o.paid,0),vend:won.filter(o=>!o.recur&&o.kind!=='sus').reduce((a,o)=>a+o.amt,0),
+    return {id:p.id,name:c.name||(p.ops[0]||{}).cli||'Sin nombre',type:won.length||c.type==='Cliente'?'Cliente':'Lead',units:u,buys:won.length,total:p.ops.filter(o=>o.cur!=='USD').reduce((a,o)=>a+o.paid,0),totalUsd:p.ops.filter(o=>o.cur==='USD').reduce((a,o)=>a+o.paid,0),vend:won.filter(o=>!o.recur&&o.kind!=='sus'&&o.cur!=='USD').reduce((a,o)=>a+o.amt,0),
       mens:won.filter(o=>o.recur).reduce((a,o)=>a+o.amt,0),last:Math.max(0,...won.map(o=>o.date)),open:open.length?`${open.length} en curso`:pend.length?esc(pend[0].next):'',src:(c.firstSource||{}).channel||'',cons:c.marketingConsent?(c.marketingConsent.granted?'Sí':'No'):'Sin datos'}; });
   const sg=vnSegSet(); list=list.filter(p=>(!sg||sg.has(p.id))&&(!VN.unit||p.units.includes(VN.unit))&&(!q||p.name.toLowerCase().includes(q))&&(!r||by.get(p.id).ops.some(o=>o.date>=r[0].getTime()&&o.date<r[1].getTime())||(!by.get(p.id).ops.length&&!r)));
-  list.sort((a,b)=>b.total-a.total||b.last-a.last);
+  list.sort((a,b)=>b.total-a.total||b.totalUsd-a.totalUsd||b.last-a.last);
   if(!list.length) return `<div class="card empty"><div class="eico">${ic('users')}</div><h3>No hay clientes con estos filtros</h3></div>`;
   const okP=list.filter(p=>p.cons==='Sí').length;
   return `<div class="card vn-card"><div class="table-wrap"><table class="t vn-t"><thead><tr>${vnChkAll(list.map(p=>p.id))}<th>Cliente</th><th>Tipo</th><th>Unidades</th><th class="num hide-m">Compras</th><th class="num">Total aportado</th><th>Abierto</th><th class="hide-m">Llegó por</th><th class="hide-m">Acepta promociones</th></tr></thead><tbody>
     ${list.map(p=>`<tr data-vncli="${esc(p.id)}">${vnChk(p.id,p.name)}<td><b>${esc(p.name)}</b></td><td><span class="vn-st ${p.type==='Cliente'?'g':'n'}">${p.type}</span></td><td>${p.units.map(u=>`<span class="vn-unit">${esc(vnShort(u))}</span>`).join(' ')||'<span class="muted small">—</span>'}</td>
-      <td class="num hide-m">${p.buys}</td><td class="num">${p.total?`<b>${evMoney(p.total)}</b>`:p.vend?`<span class="muted">${evMoney(p.vend)} vendido</span>`:'<span class="muted">—</span>'}${p.mens?`<span class="vn-sl">${evMoney(p.mens)} por mes</span>`:''}</td>
+      <td class="num hide-m">${p.buys}</td><td class="num">${p.total||p.totalUsd?`<b>${vnBoth(p.total,p.totalUsd)}</b>`:p.vend?`<span class="muted">${evMoney(p.vend)} vendido</span>`:'<span class="muted">—</span>'}${p.mens?`<span class="vn-sl">${evMoney(p.mens)} por mes</span>`:''}</td>
       <td class="small">${p.open||'<span class="muted">—</span>'}</td><td class="small muted hide-m">${esc(p.src)}</td><td class="small hide-m">${p.cons}</td></tr>`).join('')}</tbody></table></div>
     <div class="vn-tot"><span>${list.length} persona${list.length===1?'':'s'}</span><span>${list.filter(p=>p.type==='Cliente').length} clientes</span><span>${okP} aceptan promociones</span></div></div>`;
 }
@@ -108,10 +115,10 @@ function bVentas(){
     modal('¿Borrar el segmento?',`<p>Se borra el segmento <b>${esc(sg.name)}</b>. Las personas y sus ventas no se tocan.</p>`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-danger" id="vnsgok">Borrar segmento</button>`);
     $('#vnsgok').onclick=()=>{ const m=M(); m.segments=vnSegs().filter(x=>x.id!==sg.id); VN.seg=''; closeLayer(); render(); toast('Segmento borrado'); }; };
   vnBindSel();
-  const nw=$('[data-vnnew]'); if(nw) nw.onclick=()=>{ modal('Cargar venta',`<div style="display:grid;gap:8px"><button class="btn" data-vnn="cot">${ic('calendar')} Pedido de presupuesto (cotización)</button><button class="btn" data-vnn="ped">${ic('dollar')} Venta de la tienda (ya pagada)</button><button class="btn" data-vnn="sus">${ic('refresh')} Suscripción</button><button class="btn" data-vnn="ins">${ic('book')} Inscripción a un curso</button></div>`,`<button class="btn" data-close>Cancelar</button>`);
-    $$('#layer [data-vnn]').forEach(x=>x.onclick=()=>{ const k=x.dataset.vnn; closeLayer(); ({cot:()=>manForm(true),ped:()=>manSaleForm(),sus:()=>subForm(),ins:()=>enrForm()})[k](); }); };
+  const nw=$('[data-vnnew]'); if(nw) nw.onclick=()=>{ modal('Cargar venta',`<div style="display:grid;gap:8px"><button class="btn" data-vnn="cot">${ic('calendar')} Pedido de presupuesto (cotización)</button><button class="btn" data-vnn="ped">${ic('dollar')} Venta de la tienda (ya pagada)</button><button class="btn" data-vnn="sus">${ic('refresh')} Suscripción</button><button class="btn" data-vnn="ins">${ic('book')} Inscripción a un curso</button><button class="btn" data-vnn="srv">${ic('check')} Venta de un servicio (pago único)</button></div>`,`<button class="btn" data-close>Cancelar</button>`);
+    $$('#layer [data-vnn]').forEach(x=>x.onclick=()=>{ const k=x.dataset.vnn; closeLayer(); ({cot:()=>manForm(true),ped:()=>manSaleForm(),sus:()=>subForm(),ins:()=>enrForm(),srv:()=>svcSaleForm()})[k](); }); };
   const csv=$('#vncsv'); if(csv) csv.onclick=()=>{ const rows=vnFilter(vnOps()), c=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
-    const lines=[['Fecha','Cliente','Estado','Detalle','Unidad','Tipo de venta','Producto o servicio','Importe','Cobrado','Origen','Campaña'].join(';'),...rows.map(o=>[vnIso(o.date),o.cli,VN_ST[o.st][0],o.sub,o.unit,VN_KIND[o.kind],o.prod,(o.amt/100).toFixed(2).replace('.',','),(o.paid/100).toFixed(2).replace('.',','),o.src,o.camp].map(c).join(';'))];
+    const lines=[['Fecha','Cliente','Estado','Detalle','Unidad','Tipo de venta','Producto o servicio','Moneda','Importe','Cobrado','Origen','Campaña'].join(';'),...rows.map(o=>[vnIso(o.date),o.cli,VN_ST[o.st][0],o.sub,o.unit,VN_KIND[o.kind],o.prod,o.cur==='USD'?'USD':'ARS',(o.amt/100).toFixed(2).replace('.',','),(o.paid/100).toFixed(2).replace('.',','),o.src,o.camp].map(c).join(';'))];
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'})); a.download=`ventas-${vnIso(Date.now())}.csv`; a.click(); toast('Descargado: se abre con Excel'); };
 }
 (function(){

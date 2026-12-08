@@ -44,10 +44,10 @@ function vnBindBulk(){
 function vnTablero(ops){
   if(!ops.length) return `<div class="card empty"><div class="eico">${ic('dollar')}</div><h3>No hay ventas con estos filtros</h3><p class="muted small">Probá con otra unidad, otro estado u otro período.</p></div>`;
   ops.sort((a,b)=>(b.late-a.late)||(b.date-a.date));
-  const col=k=>{ const l=ops.filter(o=>o.st===k), tot=l.reduce((a,o)=>a+o.amt,0);
-    return `<section class="vn-col" aria-label="${VN_ST[k][0]}"><header><span class="vn-st ${k}">${VN_ST[k][0]}</span><span class="small muted">${l.length}</span><span class="grow"></span><b class="small">${tot?evMoney(tot):''}</b></header>
+  const col=k=>{ const l=ops.filter(o=>o.st===k), tot=l.filter(o=>o.cur!=='USD').reduce((a,o)=>a+o.amt,0), totU=l.filter(o=>o.cur==='USD').reduce((a,o)=>a+o.amt,0);
+    return `<section class="vn-col" aria-label="${VN_ST[k][0]}"><header><span class="vn-st ${k}">${VN_ST[k][0]}</span><span class="small muted">${l.length}</span><span class="grow"></span><b class="small">${tot||totU?vnBoth(tot,totU):''}</b></header>
       ${l.map(o=>`<article class="vn-kc ${o.late?'late':''}" data-vnkc="${esc(o.id)}" tabindex="0"><div class="vn-kc-top"><b>${esc(o.cli||'Sin nombre')}</b><span class="vn-unit">${esc(vnShort(o.unit))}</span></div>
-        <div class="small">${esc(o.prod)}</div><div class="vn-kc-foot"><span class="small ${o.late?'vn-late':'muted'}">${esc(o.sub)}</span><b class="num">${o.amt?evMoney(o.amt):'<span class="muted small">Sin importe</span>'}${o.recur?'<span class="small muted"> /mes</span>':''}</b></div>
+        <div class="small">${esc(o.prod)}</div><div class="vn-kc-foot"><span class="small ${o.late?'vn-late':'muted'}">${esc(o.sub)}</span><b class="num">${o.amt?vnFmt(o.amt,o.cur):'<span class="muted small">Sin importe</span>'}${o.recur?'<span class="small muted"> /mes</span>':''}</b></div>
         ${o.act&&o.st==='g'?`<button class="btn btn-sm" data-vnact="${esc(o.id)}">${esc(o.act[0])}</button>`:''}</article>`).join('')||'<p class="small muted" style="padding:8px">Nada por acá.</p>'}</section>`; };
   return `<div class="vn-board">${['n','c','g','p'].map(col).join('')}</div>`;
 }
@@ -72,18 +72,18 @@ function vResumen(){
   const kpi=(l,v,d)=>`<div class="stat"><div class="l">${l}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
   const objCell=x=>x.objs.length?x.objs.map(o=>{ const p=objPct(o), [sl,sc]=objStatus(p); return `<a class="vr-obj" href="#/app/estrategia/okr"><span class="vr-obj-t">${esc(o.title||o.name||'Objetivo')}</span><span class="vr-bar" title="${p}% de avance"><i style="width:${Math.min(100,p)}%"></i></span><span class="badge ${sc}">${p}% · ${sl}</span></a>`; }).join(''):`<span class="small muted">Sin objetivo para ${esc(vrQ())}</span>`;
   // Qué se vende más (operaciones ganadas del período)
-  const prods=new Map(); ops.filter(o=>o.st==='g').forEach(o=>{ const k=o.kind==='cot'?o.prod.split(' (')[0].split(' · ').slice(0,2).join(' · '):o.prod; const key=o.unit+'|'+k; const p=prods.get(key)||{k,u:o.unit,n:0,amt:0,recur:o.recur}; p.n++; p.amt+=o.amt; prods.set(key,p); });
-  const top=[...prods.values()].sort((a,b)=>b.amt-a.amt).slice(0,8);
+  const prods=new Map(); ops.filter(o=>o.st==='g').forEach(o=>{ const k=o.kind==='cot'?o.prod.split(' (')[0].split(' · ').slice(0,2).join(' · '):o.prod; const key=o.unit+'|'+k+'|'+(o.cur||'ARS'); const p=prods.get(key)||{k,u:o.unit,n:0,amt:0,recur:o.recur,cur:o.cur}; p.n++; p.amt+=o.amt; prods.set(key,p); });
+  const top=[...prods.values()].sort((a,b)=>((a.cur==='USD')-(b.cur==='USD'))||b.amt-a.amt).slice(0,8);
   return `<div class="toolbar vn-bar">${sel('vrp',VR.per,[['mes','Este mes'],['ant','Mes pasado'],['90','Últimos 90 días'],['todo','Todo el tiempo']],'Período')}${sel('vru',VR.unit,[['','Todas las unidades'],...units.concat(VR.unit&&!units.includes(VR.unit)?[VR.unit]:[]).map(u=>[u,u])],'Unidad')}</div>
-   <div class="stat-grid vr-kpi">${kpi('Cobrado',evMoney(t.cob),'lo que ya entró, '+perName)}${kpi('Vendido',evMoney(t.vend),'ventas ganadas, '+perName)}${kpi('En juego',evMoney(t.juego),'presupuestos abiertos')}${kpi('Mensual fijo',t.mens?evMoney(t.mens):'—','suscripciones activas')}${kpi('Clientes nuevos',String(nuevos),'primera compra, '+perName)}</div>
+   <div class="stat-grid vr-kpi">${kpi('Cobrado',vnBoth(t.cob,t.usd.cob),'lo que ya entró, '+perName)}${kpi('Vendido',vnBoth(t.vend,t.usd.vend),'ventas ganadas, '+perName)}${kpi('En juego',vnBoth(t.juego,t.usd.juego),'presupuestos abiertos')}${kpi('Mensual fijo',t.mens?evMoney(t.mens):'—','suscripciones activas')}${kpi('Clientes nuevos',String(nuevos),'primera compra, '+perName)}</div>
    <section class="card vn-card" style="margin-top:16px"><div class="vr-h"><h3>Aporte de cada unidad y su objetivo</h3><p class="small muted">Cobrado y mensual fijo de ${perName}; el objetivo es el de ${esc(vrQ())} en Estrategia.</p></div>
     <div class="table-wrap"><table class="t vn-t vr-t"><thead><tr><th>Unidad</th><th class="num">Cobrado</th><th class="hide-m">Aporte</th><th class="num hide-m">Vendido</th><th class="num hide-m">En juego</th><th class="num hide-m">Ventas</th><th>Objetivo</th></tr></thead><tbody>
-    ${rows.map(x=>`<tr><td><b>${esc(x.u)}</b></td><td class="num"><b>${evMoney(x.cob)}</b>${x.mens?`<span class="vn-sl">+ ${evMoney(x.mens)} por mes</span>`:''}</td>
+    ${rows.map(x=>`<tr><td><b>${esc(x.u)}</b></td><td class="num"><b>${vnBoth(x.cob,x.usd.cob)}</b>${x.mens?`<span class="vn-sl">+ ${evMoney(x.mens)} por mes</span>`:''}</td>
       <td class="hide-m"><span class="vr-bar wide" title="${esc(x.u)}: ${evMoney(x.cob)}${x.mens?' + '+evMoney(x.mens)+' por mes':''}"><i style="width:${Math.round((x.cob+x.mens)/maxC*100)}%"></i></span></td>
-      <td class="num hide-m">${evMoney(x.vend)}</td><td class="num hide-m">${x.juego?evMoney(x.juego):'—'}</td><td class="num hide-m">${x.won}</td><td>${objCell(x)}</td></tr>`).join('')}</tbody></table></div></section>
+      <td class="num hide-m">${vnBoth(x.vend,x.usd.vend)}</td><td class="num hide-m">${x.juego||x.usd.juego?vnBoth(x.juego,x.usd.juego):'—'}</td><td class="num hide-m">${x.won}</td><td>${objCell(x)}</td></tr>`).join('')}</tbody></table></div></section>
    <section class="card vn-card" style="margin-top:16px"><div class="vr-h"><h3>Lo que más se vende</h3><p class="small muted">Productos y servicios ganados en ${perName}, por importe.</p></div>
     ${top.length?`<div class="table-wrap"><table class="t vn-t"><thead><tr><th>Producto o servicio</th><th class="hide-m">Unidad</th><th class="num">Ventas</th><th class="num">Importe</th></tr></thead><tbody>
-    ${top.map(p=>`<tr><td>${esc(p.k)}</td><td class="hide-m"><span class="vn-unit">${esc(vnShort(p.u))}</span></td><td class="num">${p.n} venta${p.n===1?'':'s'}</td><td class="num"><b>${evMoney(p.amt)}</b>${p.recur?'<span class="vn-sl">por mes</span>':''}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted small" style="padding:16px">Todavía no hay ventas ganadas en ${perName}.</p>`}</section>`;
+    ${top.map(p=>`<tr><td>${esc(p.k)}</td><td class="hide-m"><span class="vn-unit">${esc(vnShort(p.u))}</span></td><td class="num">${p.n} venta${p.n===1?'':'s'}</td><td class="num"><b>${vnFmt(p.amt,p.cur)}</b>${p.recur?'<span class="vn-sl">por mes</span>':''}</td></tr>`).join('')}</tbody></table></div>`:`<p class="muted small" style="padding:16px">Todavía no hay ventas ganadas en ${perName}.</p>`}</section>`;
 }
 function bResumen(){ const p=$('#vrp'), u=$('#vru'); if(p) p.onchange=()=>{ VR.per=p.value; render(); }; if(u) u.onchange=()=>{ VR.unit=u.value; render(); }; }
 

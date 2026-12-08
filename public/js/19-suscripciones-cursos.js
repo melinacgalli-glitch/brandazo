@@ -7,11 +7,12 @@
    ===================================================================== */
 function liveCol(name){ return { name, tid:null, unsub:null, items:[], loaded:false, err:'' }; }
 const SB=liveCol('subscriptions'), EN=liveCol('enrollments');
+const SVC={ items:[], loaded:false }; // ventas de servicios de pago único (vienen en «enrollments» con type:'servicio')
 function lcListen(L){
   if(!(S.company&&S.company.cloud&&typeof fbDb!=='undefined'&&fbDb)) return; const c=S.company;
   if(L.tid===c.tid&&L.unsub) return; if(L.unsub) L.unsub();
   Object.assign(L,{tid:c.tid,items:[],loaded:false,err:''});
-  L.unsub=fbDb.collection(`tenants/${c.tid}/${L.name}`).orderBy('updatedAt','desc').limit(3000).onSnapshot(sn=>{ L.items=sn.docs.map(d=>({id:d.id,...d.data()})); L.loaded=true; L.err=''; lcRefresh(); },
+  L.unsub=fbDb.collection(`tenants/${c.tid}/${L.name}`).orderBy('updatedAt','desc').limit(3000).onSnapshot(sn=>{ const all=sn.docs.map(d=>({id:d.id,...d.data()})); L.items=all.filter(x=>x.type!=='servicio'); if(L===EN){ SVC.items=all.filter(x=>x.type==='servicio'); SVC.loaded=true; } L.loaded=true; L.err=''; lcRefresh(); },
     e=>{ L.loaded=true; L.err=e.code==='permission-denied'?'No tenés permiso para ver estos datos.':'No se pudo conectar con la nube.'; lcRefresh(); });
   C.unsub.push(()=>{ if(L.unsub){ L.unsub(); L.unsub=null; L.tid=null; } });
 }
