@@ -152,3 +152,6 @@ _Última actualización: 2026-11-17_
 - **Moneda:** Ventas, Por cliente, Tablero, Resumen y la descarga muestran cada importe con su moneda y los totales **por moneda** («$ 15.000 · USD 390»). Nunca se suman pesos con dólares; no hay conversión.
 - Verificado: los totales de Cafelito no cambian (pruebas del CRM, tienda, carga manual y envíos). La prueba del CRM pasó a usar fechas del mes en curso (tenía fechas fijas de noviembre).
 - Cargada en Mel Galli la «Consultoría 1:1 · programa de 4 semanas», USD 390 (servicio de pago único).
+
+## 2026-12-08 · Contenidos: vista previa con las piezas reales (v1.19.1)
+- Pedido de la usuaria: la vista previa de Instagram mostraba solo un fondo de color con el título. Ahora es un mockup con las piezas adjuntas (imágenes y videos): **Post** 4:5 con acciones; **Carrusel** (o post con varias piezas) con flechas, contador «1/7» y puntos; **Historia** 9:16 con barras de progreso; **Reel/Video** 9:16 con el video sin sonido y el copy encima. Las piezas se ordenan por nombre en orden natural («2» antes que «10»). Sin piezas, queda la vista anterior. Blog y Email sin cambios (`public/js/29-vista-previa.js`).

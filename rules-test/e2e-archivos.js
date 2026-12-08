@@ -23,7 +23,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/favicon|status of 400|ERR_CONNECTION_REFUSED/.test(m.text())) errs.push(m.text()); });
   await page.goto(BASE + '?emu=1#/registro'); await page.waitForSelector('#pw2');
   await page.fill('#em', EMAIL); await page.fill('#pw2', 'Clave-segura-2026'); await page.check('#tos'); await page.click('#f button.btn-primary');
-  await page.waitForSelector('#vok'); const c = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.find(x => x.email === EMAIL); await fetch(c.oobLink); await page.click('#vok');
+  await page.waitForSelector('#vok'); let c; for (let i = 0; i < 40 && !c; i++) { c = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.find(x => x.email === EMAIL); if (!c) await new Promise(r => setTimeout(r, 250)); } await fetch(c.oobLink); await page.click('#vok');
   await page.waitForSelector('.app', { timeout: 20000 });
   await page.evaluate(() => { S.brand = 0; }); await page.goto(BASE + '#/app/marca/identidad'); await page.waitForSelector('[data-logo=principal]', { timeout: 15000 });
   ok(/Sin logo/.test(await page.textContent('.kit-grid')), 'sin logos cargados dice «Sin logo» (no un dibujo inventado)');
