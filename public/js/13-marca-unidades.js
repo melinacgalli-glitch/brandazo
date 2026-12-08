@@ -34,7 +34,7 @@ document.addEventListener('change',e=>{ if(e.target.matches&&e.target.matches('[
     }
     return m.kits[MARCA_KIT];
   };
-  const mainUnit=()=>({name:mainName(),color:((M().kits||{})[MARCA_KIT]||{colors:[[0,'#FF2D87']]}).colors[0][1]||'#FF2D87',__main:true});
+  const mainUnit=()=>({name:mainName(),color:((((M().kits||{})[MARCA_KIT]||{}).colors||[])[0]||[])[1]||'#FF2D87',__main:true});
   const withMain=fn=>function(...a){ const rc=curBrand, rs=brandScope, mb=mainUnit(); curBrand=()=>mb; brandScope=()=>`<span class="badge">Marca · ${esc(mb.name)}</span>`;
     try{ return fn.apply(this,a); } finally{ curBrand=rc; brandScope=rs; } };
   const V=VIEWS.marca, _v=V.view, _b=V.bind;
