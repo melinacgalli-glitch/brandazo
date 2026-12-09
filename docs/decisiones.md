@@ -161,3 +161,6 @@ _Última actualización: 2026-11-17_
 
 ## 2026-12-09 · Contenidos en «Revisión» en la bandeja de Aprobaciones (v1.19.3)
 - Antes, pasar un contenido a «Revisión» no le avisaba a nadie (el aviso quedaba solo en la campanita de quien lo pasaba) y no aparecía en ninguna bandeja. Ahora aparece en Contenidos → Aprobaciones, sección «Contenidos en revisión», y suma al número de la solapa. «Revisar» abre el contenido con «Aprobar» y «Pedir cambios». Por pedido de la usuaria, solo esto: no se asignó revisor ni se agregó aviso por mail (quedó propuesto). `public/js/31-revision.js`.
+
+## 2026-12-09 · Páginas legales públicas (para la app de Meta)
+- Meta pide URL de Condiciones del servicio y de Política de privacidad (y de eliminación de datos). Publicadas: `/terminos`, `/privacidad`, `/eliminacion-de-datos` (HTML estáticos en `public/`). Responsable: Melina Galli; contacto: su mail personal (elegido por ella para publicarse). El registro ahora enlaza a términos y privacidad. Lo que dicen se verificó contra el sistema (p. ej. «Desconectar» borra los permisos guardados y revoca en Meta).

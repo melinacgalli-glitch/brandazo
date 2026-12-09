@@ -198,7 +198,7 @@ function vRegistro(){
   ${googleBtn}<div class="divider">o con tu email</div>
   <form id="f" novalidate>${F('em','Email de trabajo','type="email" autocomplete="email" placeholder="nombre@empresa.com"')}
   ${pwField('pw2','Contraseña','aria-describedby="pwh"')}<div class="meter" id="meter"><i></i><i></i><i></i><i></i></div><p class="hint small muted" id="pwh" style="margin:6px 0 16px">Mínimo 8 caracteres. Sumá números y símbolos para hacerla más segura.</p>
-  <div class="field"><label class="check"><input type="checkbox" id="tos"> <span>Acepto los <a href="#/registro">términos</a> y la <a href="#/registro">política de privacidad</a></span></label><span class="err" role="alert"></span></div>
+  <div class="field"><label class="check"><input type="checkbox" id="tos"> <span>Acepto los <a href="/terminos" target="_blank" rel="noopener">términos</a> y la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a></span></label><span class="err" role="alert"></span></div>
   <button class="btn btn-primary btn-block">Crear cuenta</button></form>`);
 }
 function bRegistro(){
