@@ -1186,3 +1186,6 @@ input[type=date],input[type=time]{cursor:pointer}
 .pv-grow{flex:1}
 .pv-acts .pv-dots{position:absolute;left:50%;transform:translateX(-50%)}
 .pv-acts{position:relative}
+.rv-row{display:flex;align-items:center;gap:12px}
+.rv-th{flex:none;width:44px;height:55px;border-radius:6px;background-size:cover;background-position:center;display:grid;place-items:center;color:#fff}
+.rv-th .ico{width:18px;height:18px}
