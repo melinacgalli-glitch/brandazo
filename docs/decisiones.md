@@ -155,3 +155,6 @@ _Última actualización: 2026-11-17_
 
 ## 2026-12-08 · Contenidos: vista previa con las piezas reales (v1.19.1)
 - Pedido de la usuaria: la vista previa de Instagram mostraba solo un fondo de color con el título. Ahora es un mockup con las piezas adjuntas (imágenes y videos): **Post** 4:5 con acciones; **Carrusel** (o post con varias piezas) con flechas, contador «1/7» y puntos; **Historia** 9:16 con barras de progreso; **Reel/Video** 9:16 con el video sin sonido y el copy encima. Las piezas se ordenan por nombre en orden natural («2» antes que «10»). Sin piezas, queda la vista anterior. Blog y Email sin cambios (`public/js/29-vista-previa.js`).
+
+## 2026-12-09 · Contenidos: Dueño/Admin pueden saltear la aprobación de la idea (v1.19.2)
+- Pedido de la usuaria: no podía pasar a «Publicado» una idea («Que no se apaguen tus luces»). El circuito sigue igual para el equipo (la idea pasa a producción cuando se aprueba en su planificación), pero **Dueño o Admin** ven «Pasar a producción» y «Marcar como publicado» en una idea sin aprobar, y «Marcar como publicado» en Borrador, Revisión o Aprobado. Queda registrada su aprobación (`ideaApproval.direct = true`). `public/js/30-publicar-directo.js`.
