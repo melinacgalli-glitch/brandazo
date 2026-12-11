@@ -48,7 +48,7 @@ function vAutoCloud(){
 function auEdit(){
   const c=auCfg(), units=S.brands.map(b=>b.name);
   modal('Editar «Gracias por tu primera compra»',`<div class="form-grid"><div class="field"><label for="auu">Unidad</label><select class="select" id="auu">${units.map(u=>`<option ${u===c.unit?'selected':''}>${esc(u)}</option>`).join('')}</select></div>${F('auh','Hora de envío (día siguiente al retiro)',`type="number" min="8" max="21" value="${c.sendHour}"`)}</div>
-   <div class="form-grid">${F('aufn','Remitente (nombre)',`value="${esc(c.fromName)}" maxlength="60"`)}${F('aurt','Las respuestas llegan a',`type="email" value="${esc(c.replyTo)}" placeholder="administracion@cafelito.co"`)}</div>
+   <div class="form-grid">${F('aufn','Remitente (nombre)',`value="${esc(c.fromName)}" maxlength="60"`)}${F('aurt','Las respuestas llegan a',`type="email" value="${esc(c.replyTo)}" placeholder="respuestas@tuempresa.com"`)}</div>
    <div class="form-grid">${F('aup','Descuento (%)',`type="number" min="1" max="90" value="${c.pct}"`)}${F('auv','Válido por (días)',`type="number" min="1" max="365" value="${c.validDays}"`)}</div>
    ${F('aus','Asunto',`value="${esc(c.subject)}" maxlength="200"`)}
    <div class="field"><label for="aub">Texto del mail</label><textarea class="input" id="aub" rows="12" maxlength="6000">${esc(c.body)}</textarea><span class="hint small muted"><b>{{nombre}}</b> = el nombre de la persona · <b>**texto**</b> = negrita · <b>{{regalo}}</b> = el recuadro con el código y el vencimiento · una línea en blanco separa párrafos.</span></div>

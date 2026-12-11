@@ -35,6 +35,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   await page.goto(BASE + '#/app/campanas/k1'); await page.waitForSelector('#campsales', { timeout: 15000 }); await page.waitForSelector('#campsales .stat-grid', { timeout: 15000 });
   const t = await page.textContent('#campsales');
   ok(/fin-de-ano-empresas/.test(t), 'la campaña tiene su código de seguimiento');
+  await page.fill('#clurl', 'https://www.cafelito.com.ar'); await page.waitForTimeout(200);
   ok(/utm_campaign=fin-de-ano-empresas/.test(await page.inputValue('#clout')) && /utm_source=instagram/.test(await page.inputValue('#clout')), 'arma el link para los anuncios con el código');
   ok(/Cotizaciones\s*1/.test(t) && /Ganadas\s*1/.test(t) && /1\.300\.000/.test(t), 'muestra la cotización que trajo, la venta ganada y la facturación');
   ok(/2\.000\.000|Costo por venta\s*\$/.test(t), 'calcula el costo por venta con la inversión');

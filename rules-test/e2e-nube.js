@@ -42,7 +42,7 @@ let page; const reopen = async () => { await page.waitForTimeout(700); if (!(awa
   // 2) Modo nube con emuladores: sin sesión → login
   await page.goto(BASE + '?emu=1#/app/inicio'); await page.waitForFunction(() => location.hash === '#/login', null, { timeout: 15000 });
   ok(true, 'sin sesión, /app manda al login');
-  ok(await page.isVisible('text=¿Te invitaron a Brandazo?'), 'login dice que es por invitación');
+  ok(!(await page.isVisible('text=¿Te invitaron a Brandazo?')) && await page.isVisible('#em'), 'login abierto a cualquiera (ya no dice que es solo por invitación)');
   // contraseña mala
   await page.fill('#em', EMAIL); await page.fill('#pw', 'malamala1'); await page.click('#f button.btn-primary');
   await page.waitForSelector('#formerr .alert'); ok(/incorrectos/.test(await page.textContent('#formerr')), 'credenciales malas: mensaje claro');
@@ -132,8 +132,8 @@ let page; const reopen = async () => { await page.waitForTimeout(700); if (!(awa
   const aud = await list('tenants/cafelito/audit'); ok((aud.documents || []).length >= 5, 'quedó registro de auditoría');
 
   // 5) Configurar marca
-  await page.click('#evcfg'); await page.waitForSelector('#evcok'); await page.click('#evcok'); await page.waitForTimeout(800);
-  const st = await get('tenants/cafelito/settings/cafelito-eventos'); ok(st.fields && st.fields.brand.stringValue === 'Cafelito Ambulante', 'marca de las cotizaciones guardada');
+  await page.click('#evcfg'); await page.waitForSelector('#evcok'); const evb = await page.$$eval('#evb option', o => o.map(x => x.value)); await page.fill('#evfh', '12'); await page.click('#evcok'); await page.waitForTimeout(800);
+  const st = await get('tenants/cafelito/settings/cafelito-eventos'); ok(st.fields && st.fields.followUpHours && (evb[0] ? st.fields.brand.stringValue === evb[0] : !(st.fields.brand && st.fields.brand.stringValue === '')), 'configuración guardada; sin unidades no borra la marca');
 
   // 5b) Redes e integraciones: botón real para Meta y Google Ads, aviso honesto para las demás (sin simulaciones)
   await page.goto(BASE + '#/app/redes'); await page.waitForSelector('[data-cxconn]', { timeout: 15000 });

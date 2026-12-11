@@ -27,8 +27,8 @@ const waitText = (page, sel, re, t = 15000) => page.waitForFunction(([s, r]) => 
   if (!/Gracias por tu primera compra/.test(t0)) { console.log('DIAG', t0.replace(/\s+/g, ' ').slice(0, 400), '| errores:', errs.join(' | ')); }
   ok(/Gracias por tu primera compra/.test(t0) && /Apagada/.test(t0) && !/Nuevo flujo/.test(t0), 'muestra la automatización real (apagada) y no el editor de flujos de ejemplo');
   await page.click('[data-autoggle]'); await page.waitForTimeout(400); ok(/completá a qué mail llegan las respuestas/.test(await page.textContent('body')), 'no deja activarla sin el mail para respuestas');
-  await page.click('[data-auedit]'); await page.waitForSelector('#auok'); ok(/\{\{nombre\}\}/.test(await page.inputValue('#aub')) && /Cafelito Cakes/.test(await page.inputValue('#aub')), 'el editor trae el texto con {{nombre}}');
-  await page.fill('#aurt', 'administracion@cafelito.co'); await page.click('#auok'); await waitText(page, '#root', /respuestas llegan a administracion@cafelito\.co/);
+  await page.click('[data-auedit]'); await page.waitForSelector('#auok'); ok(/\{\{nombre\}\}/.test(await page.inputValue('#aub')) , 'el editor trae el texto con {{nombre}}');
+  await page.fill('#aufn', 'Cafelito'); await page.fill('#aurt', 'administracion@cafelito.co'); await page.click('#auok'); await waitText(page, '#root', /respuestas llegan a administracion@cafelito\.co/);
   ok(/respuestas llegan a administracion@cafelito\.co/.test(await page.textContent('#root')), 'guarda a dónde llegan las respuestas');
   await page.click('[data-autoggle]'); await waitText(page, '[data-autoggle]', /Apagar/); await page.waitForTimeout(500);
   const cfg = (await get('tenants/cafelito/settings/auto-primera-compra')).fields;

@@ -128,12 +128,12 @@ function evFicha(id){
 function evConfig(){
   const st=EV.settings||{}, names=S.members.filter(m=>m.status==='Activo').map(m=>m.name||m.email), brands=S.brands.map(b=>b.name);
   const bopts=[...new Set([st.brand,...brands].filter(Boolean))];
-  modal('Configurar oportunidades',`<div class="field"><label for="evb">Marca de las cotizaciones</label><select class="select" id="evb">${bopts.map(b=>`<option ${b===st.brand?'selected':''}>${esc(b)}</option>`).join('')}</select><span class="hint small muted">Con esta marca se guardan los contactos y oportunidades nuevos.</span></div>
+  modal('Configurar oportunidades',`<div class="field"><label for="evb">Marca de las cotizaciones</label><select class="select" id="evb">${bopts.length?bopts.map(b=>`<option ${b===st.brand?'selected':''}>${esc(b)}</option>`).join(''):'<option value="">Todavía no hay unidades</option>'}</select><span class="hint small muted">${bopts.length?'Con esta marca se guardan los contactos y oportunidades nuevos.':'Creá una unidad de negocio (en el selector de unidad, arriba) para elegirla acá.'}</span></div>
    <div class="field"><label for="evdo">Responsable por defecto</label><select class="select" id="evdo"><option value="">Sin asignar</option>${names.map(n=>`<option ${n===st.defaultOwner?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="hint small muted">Recibe las cotizaciones nuevas y la tarea «Primer contacto».</span></div>
    <div class="field"><label for="evfh">Primer seguimiento (horas después de recibirla)</label><input class="input" id="evfh" type="number" min="1" max="168" value="${Number(st.followUpHours)||24}"><span class="err" role="alert"></span></div>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="evcok">Guardar</button>`);
   $('#evcok').onclick=async e=>{ const h=+$('#evfh').value; if(!fieldErr($('#evfh'),!(h>=1&&h<=168)?'Entre 1 y 168 horas':'')) return;
-    const data={brand:$('#evb').value,defaultOwner:$('#evdo').value,followUpHours:h,updatedAt:TS(),updatedBy:C.user.uid};
+    const data={defaultOwner:$('#evdo').value,followUpHours:h,updatedAt:TS(),updatedBy:C.user.uid}; if($('#evb').value) data.brand=$('#evb').value;
     e.currentTarget.classList.add('is-loading');
     try{ await fbDb.doc(`tenants/${EV.tid}/settings/cafelito-eventos`).set(data,{merge:true}); EV.settings={...st,...data}; closeLayer(); render(); toast('Configuración guardada'); }
     catch(err){ e.currentTarget.classList.remove('is-loading'); toast(err.code==='permission-denied'?'Solo el Dueño o un Admin pueden cambiar esto.':'No se pudo guardar.'); } };
