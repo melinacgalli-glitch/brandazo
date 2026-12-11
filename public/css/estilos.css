@@ -1192,3 +1192,8 @@ input[type=date],input[type=time]{cursor:pointer}
 .bz-plans{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 .bz-top{border-color:var(--magenta);position:relative}
 .bz-rec{position:absolute;top:-11px;left:16px}
+/* Plan y facturación: uso del plan (etapa 2) */
+.bz-uses{display:grid;gap:8px}
+.bz-use{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--line,#E4E4E7)}
+.bz-use:last-child{border-bottom:0}
+.bz-use b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}

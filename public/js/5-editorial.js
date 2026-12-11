@@ -234,7 +234,7 @@ function bPlanDetail(p){
           if(c.pillar&&!unitPillars(c.brand).includes(c.pillar)) c.pillar=''; persist(); return redraw(); }
         persist(); };
       inp.addEventListener(inp.tagName==='SELECT'||inp.type==='date'?'change':'input',apply);
-      if(f==='title') inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); apply(); const n=edNewIdea(p,c.date); redraw(edFocusTitle(n.id)); } });
+      if(f==='title') inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); apply(); const n=edNewIdea(p,c.date); if(n) redraw(edFocusTitle(n.id)); } });
     }); });
   // Selección
   $$('[data-sel]').forEach(ch=>ch.onchange=()=>{ ch.checked?edSel.add(ch.dataset.sel):edSel.delete(ch.dataset.sel); $('#edbulk').innerHTML=edBulkBar(p,edIdeas(p),edCanApprove(p)); bindBulk(); });
@@ -243,14 +243,14 @@ function bPlanDetail(p){
     const f=$('#bkf'); if(f) f.onchange=()=>{ edBulkField=f.value; $('#edbulk').innerHTML=edBulkBar(p,edIdeas(p),edCanApprove(p)); bindBulk(); };
     on('#bkapply',()=>{ const v=$('#bkv').value, sel=edIdeas(p).filter(c=>edSel.has(c.id)&&edEditable(c));
       sel.forEach(c=>{ c[edBulkField]=v; if(edBulkField==='campaign'){ const cp=M().campaigns.find(x=>x.id===v); if(cp&&cp.objectiveId) c.objective=cp.objectiveId; } }); render(); toast(`Aplicado a ${sel.length} idea${sel.length>1?'s':''}`); });
-    on('#bkdup',()=>{ const sel=edIdeas(p).filter(c=>edSel.has(c.id)&&edEditable(c)); sel.forEach(c=>{ const n=edNewIdea(p,c.date); Object.assign(n,{title:c.title?c.title+' (copia)':'',desc:c.desc,channel:c.channel,format:c.format,campaign:c.campaign,objective:c.objective,intent:c.intent,owner:c.owner}); }); render(); toast(`Duplicaste ${sel.length} idea${sel.length>1?'s':''}`); });
+    on('#bkdup',()=>{ const sel=edIdeas(p).filter(c=>edSel.has(c.id)&&edEditable(c)); sel.forEach(c=>{ const n=edNewIdea(p,c.date); if(!n) return; Object.assign(n,{title:c.title?c.title+' (copia)':'',desc:c.desc,channel:c.channel,format:c.format,campaign:c.campaign,objective:c.objective,intent:c.intent,owner:c.owner}); }); render(); toast(`Duplicaste ${sel.length} idea${sel.length>1?'s':''}`); });
     on('#bkdel',()=>{ const sel=edIdeas(p).filter(c=>edSel.has(c.id)&&edEditable(c)); const arr=M().contents, kept=sel.map(c=>[arr.indexOf(c),c]); M().contents=arr.filter(c=>!sel.includes(c)); sel.forEach(c=>edSel.delete(c.id)); render(); toast(`Eliminaste ${sel.length} idea${sel.length>1?'s':''}`,()=>{ kept.sort((a,b)=>a[0]-b[0]).forEach(([i,c])=>M().contents.splice(i,0,c)); render(); }); });
     on('#bkapprove',()=>edApproveDialog(p,edIdeas(p).filter(c=>edSel.has(c.id)&&c.ideaSt==='presentada')));
     on('#bkclear',()=>{ edSel.clear(); render(); });
   }
   bindBulk();
   // Filas
-  $$('[data-dup]').forEach(b=>b.onclick=()=>{ const c=byId(b.dataset.dup), n=edNewIdea(p,c.date); Object.assign(n,{title:c.title?c.title+' (copia)':'',desc:c.desc,channel:c.channel,format:c.format,campaign:c.campaign,objective:c.objective,intent:c.intent,owner:c.owner}); render(); toast('Idea duplicada'); });
+  $$('[data-dup]').forEach(b=>b.onclick=()=>{ const c=byId(b.dataset.dup), n=edNewIdea(p,c.date); if(!n) return; Object.assign(n,{title:c.title?c.title+' (copia)':'',desc:c.desc,channel:c.channel,format:c.format,campaign:c.campaign,objective:c.objective,intent:c.intent,owner:c.owner}); render(); toast('Idea duplicada'); });
   $$('[data-del]').forEach(b=>b.onclick=()=>{ const arr=M().contents, i=arr.findIndex(c=>c.id===b.dataset.del), c=arr[i]; arr.splice(i,1); edSel.delete(c.id); render(); toast('Idea eliminada',()=>{ M().contents.splice(i,0,c); render(); }); });
   $$('[data-cm]').forEach(b=>b.onclick=()=>edCommentDialog(p,byId(b.dataset.cm)));
   $$('[data-ap]').forEach(b=>b.onclick=()=>edApproveDialog(p,[byId(b.dataset.ap)]));
@@ -260,7 +260,7 @@ function bPlanDetail(p){
   $$('[data-open]').forEach(b=>b.onclick=()=>contentEditor(byId(b.dataset.open)));
   on('#psave',()=>{ persist(); go('#/app/contenidos/planificaciones'); toast(`Planificación «${p.name}» guardada. Las ideas quedan en borrador hasta que la presentes.`); });
   $$('[data-newobj-plan]').forEach(b=>b.onclick=()=>edObjDialog(p));
-  on('#addidea',()=>{ const ids=edIdeas(p); const n=edNewIdea(p,ids.length?ids[ids.length-1].date:p.start); redraw(edFocusTitle(n.id)); });
+  on('#addidea',()=>{ const ids=edIdeas(p); const n=edNewIdea(p,ids.length?ids[ids.length-1].date:p.start); if(n) redraw(edFocusTitle(n.id)); });
   on('#addloose',()=>{ const loose=M().contents.filter(c=>!c.planId&&(isMarcaPlan(p)||c.brand===p.brand)&&c.status==='Idea'&&['sin-presentar','ajustes'].includes(c.ideaSt));
     modal('Sumar ideas sueltas',`<p class="small muted" style="margin-bottom:12px">Ideas de ${esc(edBrandName(p.brand))} creadas desde el calendario que todavía no se presentaron.</p><div style="display:flex;flex-direction:column;gap:8px">${loose.map(c=>`<label class="check"><input type="checkbox" value="${c.id}" checked> <span>${esc(c.title||'Sin título')} <span class="small muted">· ${c.format} · ${fdate(c.date)}</span></span></label>`).join('')}</div>`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="lok">Sumar</button>`);
     $('#lok').onclick=()=>{ const ids=$$('#layer input:checked').map(i=>i.value); ids.forEach(id=>{ const c=byId(id); c.planId=p.id; }); closeLayer(); render(); toast(`Sumaste ${ids.length} idea${ids.length>1?'s':''}. Quedan guardadas en borrador hasta que toques «Presentar planificación».`); }; });
@@ -311,7 +311,7 @@ function edPlanForm(p){
   $('#pok').onclick=()=>{ const nm=$('#pnm').value.trim(); if(!fieldErr($('#pnm'),!nm?'Poné un nombre':'')) return;
     if(isNew){ const r=edPeriod($('#pty').value,$('#pfr').value);
       const np={id:uid(),brand:$('#pbr').value,type:$('#pty').value,start:r.start,end:r.end,name:nm,owner:$('#pow').value,approver:$('#pap').value,version:0,created:new Date().toISOString()};
-      edPlans().unshift(np); const first=edNewIdea(np,np.start); logAct(`Creaste la planificación «${nm}»`); closeLayer(); go('#/app/contenidos/planificaciones/'+np.id); setTimeout(edFocusTitle(first.id),60); return; }
+      edPlans().unshift(np); const first=edNewIdea(np,np.start); logAct(`Creaste la planificación «${nm}»`); closeLayer(); go('#/app/contenidos/planificaciones/'+np.id); if(first) setTimeout(edFocusTitle(first.id),60); return; }
     p.name=nm; p.owner=$('#pow').value; p.approver=$('#pap').value; closeLayer(); render(); toast('Planificación actualizada'); };
 }
 

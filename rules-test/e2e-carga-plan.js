@@ -8,7 +8,7 @@ const put = (p, f) => fetch(`${FS}/${p}`, { method: 'PATCH', headers: H, body: J
 const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails.push(m); };
 (async () => {
   const parts = JSON.parse(require('fs').readFileSync(process.env.PARTES, 'utf8')), EMAIL = 'mel@prueba.test', TID = 'melprueba';
-  await put(`tenants/${TID}`, { name: { stringValue: 'Mel Galli' } });
+  await put(`tenants/${TID}`, { plan: { stringValue: 'pro' }, planStatus: { stringValue: 'cortesia' }, name: { stringValue: 'Mel Galli' } });
   await put(`invites/${EMAIL}__${TID}`, { email: { stringValue: EMAIL }, tenantId: { stringValue: TID }, tenantName: { stringValue: 'Mel Galli' }, role: { stringValue: 'Dueño' }, invitedBy: { stringValue: 'alta' } });
   for (const [k, j] of Object.entries(parts)) await put(`tenants/${TID}/state/${k}`, { json: { stringValue: j }, by: { stringValue: 'alta' } });
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();

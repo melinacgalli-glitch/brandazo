@@ -10,7 +10,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
 (async () => {
   const EMAIL = 'duena@cafelito.test', NOW = new Date();
   const pad = n => String(n).padStart(2, '0'), MES1 = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}-01`, HOY = `${NOW.getFullYear()}-${pad(NOW.getMonth() + 1)}-${pad(NOW.getDate())}`;
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante' }, { name: 'Cafelito Cakes' }, { name: 'Cafelito Work' }, { name: 'Cafelito Academy' }, { name: 'Cafelito Coffee House' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   const Q = `Q${Math.floor(NOW.getMonth() / 3) + 1} ${NOW.getFullYear()}`;

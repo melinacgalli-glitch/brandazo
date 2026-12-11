@@ -11,7 +11,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
 const waitText = (page, sel, re, t = 15000) => page.waitForFunction(([s, r]) => new RegExp(r).test((document.querySelector(s) || {}).textContent || ''), [sel, re.source], { timeout: t }).catch(() => {});
 (async () => {
   const EMAIL = 'duena@cafelito.test', NOW = new Date(), Q = `Q${Math.floor(NOW.getMonth() / 3) + 1} ${NOW.getFullYear()}`;
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante', color: '#1E9BD7' }, { name: 'Cafelito Work', color: '#22C55E', sells: 'suscripcion' }, { name: 'Cafelito Academy', color: '#A855F7', sells: 'inscripcion' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put('tenants/cafelito/state/m_objectives', { json: JSON.stringify([

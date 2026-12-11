@@ -9,7 +9,7 @@ const put = (p, d) => fetch(`${FS}/${p}`, { method: 'PATCH', headers: H, body: J
 const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails.push(m); };
 (async () => {
   const EMAIL = 'duena@cafelito.test';
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Work', color: '#0E7A4F' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put('tenants/cafelito/contacts/sofi', { name: 'Sofía Ruiz', phoneE164: '+5493517771234', phoneDisplay: '+54 9 351 777-1234', type: 'Cliente', tags: ['Cafelito Work'], brand: 'Cafelito Work', firstSource: { channel: 'Web · Coworking' }, createdAt: new Date(), lastWebAt: new Date() });

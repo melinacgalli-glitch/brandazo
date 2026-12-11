@@ -10,7 +10,7 @@ const get = p => fetch(`${FS}/${p}`, { headers: H }).then(r => r.json());
 const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails.push(m); };
 (async () => {
   const EMAIL = 'duena@cafelito.test', U = 'Cafelito Ambulante';
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Coffee House', color: '#1E9BD7' }, { name: U, color: '#FF2D87' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put('tenants/cafelito/state/m_objectives', { json: JSON.stringify([{ id: 'o1', title: 'Vender 8 eventos', brand: U, period: 'Q4 2026', owner: 'Melina', krs: [] }]), by: 'alta' });

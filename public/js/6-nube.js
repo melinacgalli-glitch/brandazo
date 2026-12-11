@@ -38,12 +38,17 @@ window.cloudGate=function(){
   if(C.error&&priv){ $('#root').innerHTML=cloudScreen('No pudimos cargar tus datos',esc(C.error),`<button class="btn btn-primary" id="cretry">Reintentar</button> <button class="btn" id="cout">Cerrar sesión</button>`); bindCloudScreen(); return true; }
   if(a==='onboarding'){ location.replace('#/app/inicio'); return true; }
   if(AUTH_ROUTES.includes(a)||a===''){ location.replace('#/app/inicio'); return true; }
-  if(priv&&!S.companies.length){ $('#root').innerHTML=cloudScreen('Todavía no tenés acceso a ninguna empresa',`Entraste como <b>${esc(C.user.email)}</b>. Pedile a quien administra tu empresa en Brandazo que te invite con este email.`,`<button class="btn" id="cdemo">Ver la demo con datos de ejemplo</button> <button class="btn" id="cout">Cerrar sesión</button>`); bindCloudScreen(); return true; }
+  if(priv&&!S.companies.length){ $('#root').innerHTML=cloudScreen('Creá tu empresa',`Entraste como <b>${esc(C.user.email)}</b>. Escribí el nombre de tu empresa o marca: tenés <b>14 días de prueba del plan Equipo</b>, sin tarjeta. Si te invitaron a una empresa que ya existe, pedile a quien la administra que te invite con este email y volvé a entrar.`,`<div class="field" style="width:100%;margin-bottom:8px"><label for="cnn">Nombre de la empresa o marca</label><input class="input" id="cnn" maxlength="80" autocomplete="organization" placeholder="Ej.: Estudio Norte"><span class="err" role="alert"></span></div><button class="btn btn-primary" id="cnew">Crear mi empresa</button> <button class="btn" id="cdemo">Ver la demo</button> <button class="btn" id="cout">Cerrar sesión</button>`); bindCloudScreen(); return true; }
   return false;
 };
 function cloudScreen(t,d,acts=''){ return `<div class="auth"><main class="auth-form"><div class="logo-row">${LOGO_WHITE}</div><div class="inner"><h1>${t}</h1><p class="muted" style="margin:8px 0 24px">${d}</p><div style="display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div><p></p></main><aside class="auth-art" aria-hidden="true"><div>${LOGO_WHITE}</div><div class="bars"><i></i><i></i><i></i></div></aside></div>`; }
 function bindCloudScreen(){
   const r=$('#cretry'); if(r) r.onclick=()=>loadCloud();
+  const nw=$('#cnew'); if(nw){ const inp=$('#cnn'); inp.onkeydown=e=>{ if(e.key==='Enter') nw.click(); };
+    nw.onclick=async()=>{ const name=inp.value.trim(); if(!fieldErr(inp,name.length<2?'Escribí el nombre de tu empresa o marca':'')){ inp.focus(); return; }
+      nw.classList.add('is-loading'); nw.disabled=true;
+      try{ const j=await cuentaPost('empresa',{name},await C.user.getIdToken()); try{ localStorage.setItem('bz-cur',j.tenantId); }catch(e){} await loadCloud(); toast(`Listo: creaste ${name}`); }
+      catch(e){ nw.classList.remove('is-loading'); nw.disabled=false; fieldErr(inp,e.message||'No se pudo crear la empresa.'); } }; }
   const o=$('#cout'); if(o) o.onclick=()=>cloudSignOut();
   const d=$('#cdemo'); if(d) d.onclick=()=>{ const c={name:'Estudio Norte',country:'Argentina',industry:'Agencia de marketing',size:'2 a 10'}; S.companies.push(c); switchCompany(c); D().demo=true; if(typeof loadDemo==='function') loadDemo(); S.brand=0; render(); toast('Demo con datos de ejemplo: queda solo en este navegador'); };
 }

@@ -29,6 +29,7 @@ async function handleManual(req, deps) {
   const member = await tenantRef.collection('members').doc(user.uid).get();
   if (!member.exists) return fail(403, 'NOT_MEMBER', 'No sos parte de esta empresa.');
   const by = member.data().name || user.name || user.email || 'Equipo';
+  const gate = await planGate(b, tenantRef, deps); if (gate) return gate;
   if (b.kind === 'order') return handleManualOrder(b, { deps, user, by, tenantRef });
   if (b.kind === 'order-status') return handleOrderStatus(b, { deps, user, by, tenantRef });
   if (['auto-save', 'auto-test', 'coupon-check', 'coupon-redeem'].includes(b.kind)) return require('./automations').handleAuto(b, { deps, user, by, tenantRef, role: member.data().role });
@@ -186,4 +187,36 @@ async function handleOrderStatus(b, { deps, user, by, tenantRef }) {
   return { status: 200, body: { id, status, unchanged: !!out.same } };
 }
 
-module.exports = { handleManual, handleManualOrder, handleOrderStatus, CHANNELS, EVENT_TYPES };
+/* Límites del plan (etapa 2 de Planes). Devuelve la respuesta de error o null si se puede seguir.
+   Los formularios y la tienda de la web NO pasan por acá: un cliente que escribe desde la web nunca se pierde. */
+async function planGate(b, tenantRef, deps) {
+  const P = require('./plans'), nowV = deps.now ? deps.now() : new Date(), nowMs = typeof nowV === 'number' ? nowV : nowV.getTime();
+  const p = await P.planOf(tenantRef, nowMs), L = p.limits, k = b.kind || 'contact';
+  if (['order', 'subscription', 'enrollment'].includes(k) && !L.ventas)
+    return P.limitFail(`Cargar ventas (tienda, servicios, suscripciones y cursos) está desde el plan Emprendé. Tu plan es ${P.NAMES[p.key]}.`, p, 'ventas');
+  if (['cw-reserve', 'cw-move'].includes(k) && !L.salas)
+    return P.limitFail(`Las reservas de salas están desde el plan Equipo. Tu plan es ${P.NAMES[p.key]}.`, p, 'salas');
+  if (k === 'auto-save' && b.config && b.config.enabled && L.automations < 1)
+    return P.limitFail(`Las automatizaciones están desde el plan Emprendé. Tu plan es ${P.NAMES[p.key]}.`, p, 'automations');
+  if (['mail-test', 'mail-send'].includes(k) && L.mailsMonth < 1)
+    return P.limitFail(`Los envíos de mails están desde el plan Emprendé. Tu plan es ${P.NAMES[p.key]}.`, p, 'mails');
+  if (k === 'mail-send') {
+    const q = await tenantRef.collection('mailings').where('createdAt', '>=', deps.Timestamp.fromMillis(P.monthStartMs(nowMs))).get();
+    const used = q.docs.reduce((a, d) => a + (d.data().status === 'cancelled' ? 0 : (d.data().recipients || 0)), 0);
+    const want = Array.isArray(b.contactIds) ? b.contactIds.length : 0;
+    if (used + want > L.mailsMonth && !(await tenantRef.collection('mailings').doc(String(b.requestId || '_').slice(0, 60) || '_').get()).exists)
+      return P.limitFail(`Este mes ya se enviaron ${used} mails y tu plan ${P.NAMES[p.key]} permite ${L.mailsMonth}. Elegí menos personas o pasá a un plan más grande.`, p, 'mails');
+  }
+  if (['contact', 'order', 'subscription', 'enrollment'].includes(k)) {
+    const n = (await tenantRef.collection('contacts').count().get()).data().count;
+    if (n >= L.contacts) {
+      const c = b.contact || {}, phoneRaw = str(c.phone, 30), email = str(c.email, 200).toLowerCase();
+      const refs = [phoneRaw ? tenantRef.collection('contactsByPhone').doc(normalizePhoneAR(phoneRaw).key) : null, email ? tenantRef.collection('contactsByEmail').doc(email) : null].filter(Boolean);
+      const known = (await Promise.all(refs.map(r => r.get()))).some(s => s.exists);
+      if (!known) return P.limitFail(`Llegaste a ${L.contacts.toLocaleString('es-AR')} contactos, el máximo del plan ${P.NAMES[p.key]}. Podés cargar ventas a contactos que ya existen; para sumar contactos nuevos, pasá a un plan más grande.`, p, 'contacts');
+    }
+  }
+  return null;
+}
+
+module.exports = { handleManual, handleManualOrder, planGate, handleOrderStatus, CHANNELS, EVENT_TYPES };

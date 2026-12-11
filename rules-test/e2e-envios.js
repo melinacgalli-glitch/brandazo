@@ -14,7 +14,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
 (async () => {
   const mails = []; const srv = http.createServer((q, r) => { let b = ''; q.on('data', d => b += d); q.on('end', () => { mails.push(JSON.parse(b || '{}')); r.writeHead(200, { 'Content-Type': 'application/json' }); r.end(JSON.stringify({ id: 'm' + mails.length })); }); }).listen(5999, '127.0.0.1');
   const EMAIL = 'duena@cafelito.test', NOW = new Date();
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put('tenants/cafelito/contacts/c1', { name: 'Daniela Katch', email: 'dani@example.com', phoneE164: '+5493515550101', type: 'Cliente', marketingConsent: { granted: true } });

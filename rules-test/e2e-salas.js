@@ -15,7 +15,7 @@ const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString
   // Un lunes futuro (abre 8:30 a 20)
   const d = new Date(); d.setDate(d.getDate() + 7 + ((8 - d.getDay()) % 7)); const DAY = iso(d);
   const EMAIL = 'duena@cafelito.test';
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Work' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put('tenants/cafelito/settings/coworking', { rooms: [{ id: 'sala-4', name: 'Sala para 4', capacity: 4 }, { id: 'sala-8', name: 'Sala para 8', capacity: 8 }, { id: 'sala-10', name: 'Sala para 10', capacity: 10 }],

@@ -17,7 +17,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
 (async () => {
   const sim = http.createServer(mock); await new Promise(r => sim.listen(5999, '127.0.0.1', r));
   const EMAIL = 'duena@cafelito.test';
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito Coffee House', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante', color: '#FF2D87' }, { name: 'Cafelito Coffee', color: '#7C4DFF' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
 

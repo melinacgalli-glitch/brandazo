@@ -10,7 +10,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
 (async () => {
   const EMAIL = 'duena@cafelito.test', U = 'Cafelito Cakes', NOW = new Date(), MON = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Cordoba', year: 'numeric', month: '2-digit' }).format(NOW);
   const Q = `Q${Math.floor(NOW.getMonth() / 3) + 1} ${NOW.getFullYear()}`;
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante', color: '#1E9BD7' }, { name: U, color: '#FF2D87' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put('tenants/cafelito/state/m_objectives', { json: JSON.stringify([{ id: 'o1', title: 'Vender tortas online', brand: U, period: Q, owner: 'Melina', krs: [{ t: 'Facturación', target: 200000, unit: '$', cur: 0, src: 'shop-revenue' }, { t: 'Pedidos', target: 10, unit: '', cur: 0, src: 'shop-orders' }] }]), by: 'alta' });

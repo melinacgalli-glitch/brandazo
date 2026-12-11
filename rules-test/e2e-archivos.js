@@ -16,7 +16,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   fs.writeFileSync(path.join(dir, 'logo-cafelito.png'), PNG); fs.writeFileSync(path.join(dir, 'foto barra.png'), PNG);
   fs.writeFileSync(path.join(dir, 'Manual de marca.pdf'), Buffer.from('%PDF-1.4\n%prueba\n'));
   const EMAIL = 'duena@cafelito.test';
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito Coffee House', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante', color: '#FF2D87' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();

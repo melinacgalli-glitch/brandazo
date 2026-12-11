@@ -17,8 +17,8 @@ let page; const reopen = async () => { await page.waitForTimeout(700); if (!(awa
   await fetch(`http://127.0.0.1:8080/emulator/v1/projects/${P}/databases/(default)/documents`, { method: 'DELETE' });
   await fetch(`${AU}/emulator/v1/projects/${P}/accounts`, { method: 'DELETE' });
   const EMAIL = 'duena@cafelito.test';
-  await put('tenants/cafelito', { name: 'Cafelito Coffee House', country: 'Argentina' });
-  await put('tenants/cafelito-pruebas', { name: 'Cafelito (pruebas)', country: 'Argentina' });
+  await put('tenants/cafelito', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito Coffee House', country: 'Argentina' });
+  await put('tenants/cafelito-pruebas', { plan: 'pro', planStatus: 'cortesia', name: 'Cafelito (pruebas)', country: 'Argentina' });
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito Coffee House', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/contacts/c1', { name: 'Estudio Contable Ruiz', phoneE164: '+5493515550187', phoneDisplay: '+54 9 351 555-0187', email: 'eventos@ejemplo.com.ar', quoteCount: 1, marketingConsent: { granted: true } });
   const past = new Date(Date.now() - 2 * 864e5);

@@ -10,7 +10,7 @@ const list = async p => ((await (await fetch(`${FS}/${p}`, { headers: H })).json
 const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails.push(m); };
 (async () => {
   const EMAIL = 'mel@servicios.test', NOW = new Date(), T = 'tenants/melsvc';
-  await put(T, { name: 'Mel Galli' });
+  await put(T, { plan: 'pro', planStatus: 'cortesia', name: 'Mel Galli' });
   await put(`invites/${EMAIL}__melsvc`, { email: EMAIL, tenantId: 'melsvc', tenantName: 'Mel Galli', role: 'Dueño', invitedBy: 'alta' });
   await put(`${T}/state/base`, { json: JSON.stringify({ brands: [{ name: 'melgalli', color: '#7A3B44' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   await put(`${T}/contacts/c1`, { name: 'Laura Pérez', phoneE164: '+5493515550111', phoneDisplay: '+54 9 351 555-0111', type: 'Lead', tags: ['melgalli'] });

@@ -1,6 +1,6 @@
 # Decisiones
 
-_Última actualización: 2026-11-17_
+_Última actualización: 2026-12-11_
 
 | Fecha | Decisión | Motivo |
 |---|---|---|
@@ -175,3 +175,15 @@ _Última actualización: 2026-11-17_
 - Límites: Gratis 1 usuario, 1 empresa/1 unidad, 20 contenidos/mes, 100 contactos · Emprendé 2 usuarios, 2 unidades, 1.000 contactos, ventas, 500 mails/mes, 1 automatización, 1 red · Equipo 5 usuarios, 5 unidades, 5.000 contactos, 2.000 mails, todas las automatizaciones, web conectada, reservas, 3 redes · Pro 15 usuarios, 3 empresas, unidades sin límite, 20.000 contactos, 10.000 mails, 10 redes, soporte prioritario.
 - Etapa 1 (publicada): Configuración → Plan y facturación muestra los planes (`public/js/32-planes.js`) y la landing `/empezar` tiene la sección Precios. Ambas dicen que el cobro todavía no está habilitado y que se avisa antes de cobrar. Se quitó el texto fijo «Tu prueba gratis termina en 12 días» y «Modelo comercial a definir».
 - Pendiente: etapa 2 (aplicar límites y prueba de 14 días) y etapa 3 (cobro con suscripciones de Mercado Pago, tipo de cambio a definir).
+
+## 2026-12-11 · Planes etapa 2: límites por plan, prueba de 14 días y alta de empresa propia
+- **Registro abierto:** quien se registra y confirma el email (o entra con Google) ve «Creá tu empresa». La crea el servidor (`POST /api/v1/cuenta/empresa`); el navegador sigue sin poder crear empresas (`firestore.rules`). Antes solo la administradora de la plataforma podía, y quien llegaba desde la landing quedaba en «pedile a quien administra que te invite».
+- **Plan en `tenants/{t}`:** `plan` (gratis/emprende/equipo/pro), `planStatus` (prueba/activo/cortesia), `trialEndsAt`. Solo lo escribe el servidor o `scripts/plan-empresa.js` (las reglas no dejan cambiarlo). El viejo campo `plan` de `state/base` ya no se usa para nada.
+- **Prueba:** la primera empresa de cada persona arranca con 14 días del plan Equipo; al vencer pasa sola a Gratis. **Nunca se borra nada**: solo no se puede sumar más de lo que permite el plan.
+- **Más empresas:** solo si alguna de las propias tiene un plan que lo permite (Pro: 3); la nueva hereda ese plan. Administradoras de la plataforma: sin límite.
+- **Qué controla el servidor** (`functions/src/plans.js` + `planGate` en `crmManual.js`): contactos nuevos cargados a mano (se puede seguir vendiendo a contactos existentes), carga de ventas (desde Emprendé), mails (desde Emprendé; tope mensual por destinatarios), prender automatizaciones (desde Emprendé), reservas de salas a mano (desde Equipo).
+- **Qué controla el navegador** (`public/js/33-limites.js`): usuarios (con invitaciones pendientes), unidades de negocio y contenidos por mes (por fecha del contenido). Es un control de pantalla: alguien con conocimientos técnicos podría saltearlo. Se acepta en esta etapa; pasarlo al servidor queda para cuando `state` se escriba por el servidor.
+- **Lo que entra desde la web** (formularios, cotizador, tienda, reservas): **no se bloquea por plan**, para que ninguna empresa pierda un cliente. Hoy esas conexiones las da de alta la plataforma.
+- **Cambio de plan:** mientras no haya cobro online, «Pedir otro plan» abre un mail a la administradora y el plan se cambia con `scripts/plan-empresa.js`.
+- **Empresas existentes:** Cafelito, Cafelito (pruebas) y Mel Galli pasan a Pro sin costo (`cortesia`) antes de publicar.
+- La misma tabla de límites está en `functions/src/plans.js` y `public/js/33-limites.js`; una prueba (`functions/test/planes.test.js`) verifica que sean iguales.

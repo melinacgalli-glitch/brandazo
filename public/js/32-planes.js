@@ -13,7 +13,7 @@ const bzAnual=p=>p.usd*10;
 (function(){
   if(typeof cfgPlan!=='function') return;
   cfgPlan=function(){ const d=D(), cur=String(d.plan||'');
-    const curK=/^pro/i.test(cur)?'pro':/^equipo/i.test(cur)?'equipo':/^emprend/i.test(cur)?'emprende':/^gratis/i.test(cur)?'gratis':null;
+    const bp=typeof bzPlan==='function'?bzPlan():null, curK=bp?bp.key:/^pro/i.test(cur)?'pro':/^equipo/i.test(cur)?'equipo':/^emprend/i.test(cur)?'emprende':/^gratis/i.test(cur)?'gratis':null;
     return `<div class="alert alert-info" style="margin-bottom:16px">${ic('info')}<div><b>El pago online todavía no está habilitado.</b> Mientras tanto usás Brandazo sin costo y con todas las funciones. Te vamos a avisar antes de que empiece cualquier cobro.</div></div>
     <section class="card" style="margin-bottom:24px"><div class="card-head"><div><h3>Plan actual</h3><p class="small muted">${esc(S.company.name)}</p></div><span class="badge badge-brand">${esc(curK?BZ_PLANES.find(p=>p.k===curK).n:(cur||'Gratis'))}</span></div>
       <p class="small muted">Cuando se habilite el cobro, cada empresa nueva va a tener <b>14 días de prueba del plan Equipo</b>. Los precios son en dólares y se van a cobrar en pesos por Mercado Pago, al tipo de cambio del día. Pagando el año, 2 meses son gratis.</p></section>
