@@ -88,7 +88,7 @@ details p{color:var(--ink2);margin-top:10px;font-size:16px}
 .final p{color:#C9C9D1;font-size:19px;margin:16px auto 30px;max-width:560px}
 footer{background:var(--dark);color:#9A9AA6;border-top:1px solid #2C2C32;padding:28px 0;font-size:14px}
 footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}footer a{color:#C9C9D1;text-decoration:none}footer .grow{flex:1}
-.plans{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
 .plan{position:relative;border:1px solid var(--line);border-radius:16px;padding:26px 22px;background:#fff;display:flex;flex-direction:column}
 .plan.top{border:2px solid var(--mag);box-shadow:0 12px 40px rgba(255,45,135,.12)}
 .rec{position:absolute;top:-12px;left:20px;background:var(--mag);color:var(--ink);font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px}
@@ -97,6 +97,7 @@ footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}footer a{co
 .pa{color:var(--mut);font-size:13px;margin-top:2px}
 .plan ul{list-style:none;padding:0;margin:16px 0 0;font-size:15px;color:var(--ink2)}
 .plan li{padding-left:22px;position:relative;margin:7px 0}.plan li:before{content:"";position:absolute;left:2px;top:8px;width:10px;height:6px;border-left:2px solid var(--ok);border-bottom:2px solid var(--ok);transform:rotate(-45deg)}
+.pbuy{margin-top:auto;padding-top:20px}.pbuy .btn{width:100%;min-height:46px;height:auto;padding:10px 12px;font-size:15px;text-align:center;line-height:1.25}.btn-o{border-color:var(--ink);color:var(--ink);background:#fff}.btn-o:hover{background:var(--ink);color:#fff}
 .pnote{max-width:760px;margin:24px auto 0;text-align:center;color:var(--mut);font-size:14px}
 @media (max-width:1000px){.plans{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:900px){
@@ -179,23 +180,23 @@ footer .wrap{display:flex;gap:18px;flex-wrap:wrap;align-items:center}footer a{co
 
 <section class="s" id="precios"><div class="wrap">
   <div class="center"><h2>Planes para cada etapa</h2><p>Precios en dólares, que se pagan en pesos por Mercado Pago al tipo de cambio del día.</p></div>
-  <div class="plans"><article class="plan"><h3>Gratis</h3><p class="pd">Para probar y ordenar una marca.</p>
+  <div class="plans"><article class="plan"><h3>Gratis</h3><p class="pd">Para ordenar una marca desde cero.</p>
 <div class="pr">Gratis</div><p class="pa">Para siempre</p>
-<ul><li>1 usuario</li><li>1 empresa y 1 unidad de negocio</li><li>Estrategia completa</li><li>20 contenidos por mes</li><li>CRM hasta 100 contactos</li></ul></article><article class="plan"><h3>Emprendé</h3><p class="pd">Para emprendedoras y marcas personales.</p>
+<ul><li>1 usuario</li><li>1 empresa y 1 unidad de negocio</li><li>Estrategia completa</li><li>20 contenidos por mes</li><li>CRM hasta 100 contactos</li></ul><div class="pbuy"><a class="btn btn-o" href="/#/registro" data-keep data-cta="plan-gratis">Creá tu cuenta gratis</a></div></article><article class="plan"><h3>Emprendé</h3><p class="pd">Para emprendimientos y marcas personales.</p>
 <div class="pr">USD 20<small>/mes</small></div><p class="pa">o USD 200 por año · 2 meses gratis</p>
-<ul><li>2 usuarios · 2 unidades</li><li>Contenidos ilimitados con aprobaciones</li><li>CRM hasta 1.000 contactos</li><li>Ventas: tienda, servicios, suscripciones y cursos</li><li>500 mails por mes · 1 automatización</li></ul></article><article class="plan top"><span class="rec">Recomendado</span><h3>Equipo</h3><p class="pd">Para pymes con equipo y varias líneas.</p>
+<ul><li>2 usuarios · 2 unidades</li><li>Contenidos ilimitados con aprobaciones</li><li>CRM hasta 1.000 contactos</li><li>Ventas: tienda, servicios, suscripciones y cursos</li><li>500 mails por mes · 1 automatización</li></ul><div class="pbuy"><a class="btn btn-o" href="https://mpago.la/265e8G4" target="_blank" rel="noopener noreferrer" data-cta="pago-emprende">Contratar Emprendé</a></div></article><article class="plan top"><span class="rec">Recomendado</span><h3>Equipo</h3><p class="pd">Para pymes con equipo y varias unidades.</p>
 <div class="pr">USD 40<small>/mes</small></div><p class="pa">o USD 400 por año · 2 meses gratis</p>
-<ul><li>5 usuarios · 5 unidades</li><li>Todo lo de Emprendé</li><li>CRM hasta 5.000 contactos</li><li>2.000 mails por mes · todas las automatizaciones</li><li>Formularios y tienda de tu web conectados (los conectamos nosotros)</li><li>Reservas de salas</li></ul></article><article class="plan"><h3>Pro</h3><p class="pd">Para varios negocios o agencias chicas.</p>
+<ul><li>5 usuarios · 5 unidades</li><li>Todo lo de Emprendé</li><li>CRM hasta 5.000 contactos</li><li>2.000 mails por mes · todas las automatizaciones</li><li>Formularios y tienda de tu web conectados (los conectamos nosotros)</li><li>Reservas de salas</li></ul><div class="pbuy"><a class="btn btn-p" href="https://mpago.la/1Ge9xru" target="_blank" rel="noopener noreferrer" data-cta="pago-equipo">Contratar Equipo</a></div></article><article class="plan"><h3>Pro</h3><p class="pd">Para varias empresas o agencias chicas.</p>
 <div class="pr">USD 70<small>/mes</small></div><p class="pa">o USD 700 por año · 2 meses gratis</p>
-<ul><li>15 usuarios · 3 empresas</li><li>Unidades sin límite</li><li>Todo lo de Equipo</li><li>CRM hasta 20.000 contactos</li><li>10.000 mails por mes</li><li>Soporte prioritario por WhatsApp</li></ul></article></div>
-  <p class="pnote">Hoy, al registrarte, usás Brandazo completo sin costo: el cobro de los planes pagos todavía no está habilitado y te vamos a avisar antes de cualquier cobro. Las redes conectadas llegan próximamente.</p>
-  <div style="text-align:center;margin-top:28px"><a class="btn btn-p" href="/#/registro" data-keep data-cta="precios">Empezá gratis</a></div>
+<ul><li>15 usuarios · 3 empresas</li><li>Unidades sin límite</li><li>Todo lo de Equipo</li><li>CRM hasta 20.000 contactos</li><li>10.000 mails por mes</li><li>Soporte prioritario por WhatsApp</li></ul><div class="pbuy"><a class="btn btn-o" href="https://mpago.la/2K7f9nE" target="_blank" rel="noopener noreferrer" data-cta="pago-pro">Contratar Pro</a></div></article></div>
+  <p class="pnote">¿No sabés cuál elegir? Creá tu cuenta gratis y usá el plan Equipo completo durante 14 días, sin costo y sin tarjeta; después seguís en Gratis sin perder nada. Si ya elegiste un plan pago, pagalo en pesos con Mercado Pago y creá tu cuenta con el mismo email: lo activamos apenas vemos el pago. La conexión con redes llega próximamente.</p>
+  <div style="text-align:center;margin-top:28px"><a class="btn btn-p" href="/#/registro" data-keep data-cta="precios">Probá 14 días gratis</a></div>
 </div></section>
 
 <section class="s s-soft" id="preguntas"><div class="wrap">
   <div class="center"><h2>Preguntas frecuentes</h2></div>
   <div class="faq">
-    <details><summary>¿Cuánto cuesta?</summary><p>Hay un plan Gratis para siempre y tres planes pagos: Emprendé (USD 20 por mes), Equipo (USD 40) y Pro (USD 70), que se pagan en pesos por Mercado Pago. Al crear tu empresa tenés 14 días del plan Equipo sin costo; después pasás al plan Gratis y no se borra nada. El pago online todavía no está habilitado: si querés un plan pago, escribinos y lo activamos.</p></details>
+    <details><summary>¿Cuánto cuesta?</summary><p>Hay un plan Gratis para siempre y tres planes pagos: Emprendé (USD 20 por mes), Equipo (USD 40) y Pro (USD 70), que se pagan en pesos por Mercado Pago. Al crear tu empresa tenés 14 días del plan Equipo sin costo; después pasás al plan Gratis y no se borra nada. Para pasar a un plan pago, entrá a Configuración → Plan y facturación y pagalo con Mercado Pago; lo activamos apenas vemos el pago.</p></details>
     <details><summary>¿Para qué tipo de negocio sirve?</summary><p>Para pymes, emprendimientos y marcas personales, con una o varias unidades de negocio: gastronomía, servicios, tiendas online, coworkings, cursos y más.</p></details>
     <details><summary>¿Puedo invitar a mi equipo?</summary><p>Sí. Invitás a cada persona con su rol, y cada una ve y hace lo que le corresponde.</p></details>
     <details><summary>¿Publica en mis redes?</summary><p>Todavía no: la conexión con Instagram y Facebook para programar publicaciones está en camino. Hoy planificás, aprobás y ves cada pieza como va a quedar.</p></details>

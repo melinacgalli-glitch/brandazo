@@ -24,5 +24,5 @@ const bzAnual=p=>p.usd*10;
       <p class="small muted">${p.para}</p>
       <div class="price">${p.usd?`USD ${p.usd}<span class="small muted" style="font-weight:400"> /mes</span>`:'Gratis'}</div>
       ${p.usd?`<p class="small muted" style="margin:-4px 0 8px">o USD ${bzAnual(p)} por año (2 meses gratis)</p>`:'<p class="small muted" style="margin:-4px 0 8px">Para siempre</p>'}
-      <ul>${p.f.map(x=>`<li>${ic('check')}${esc(x)}</li>`).join('')}</ul></article>`).join('')}</div>`; };
+      <ul>${p.f.map(x=>`<li>${ic('check')}${esc(x)}</li>`).join('')}</ul>${typeof bzPayBtn==='function'?bzPayBtn(p,curK,bp):''}</article>`).join('')}</div>`; };
 })();

@@ -59,6 +59,15 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
 
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '#/app/config/plan'); await page.waitForSelector('.bz-uses');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= 392), 'Plan y facturación sin desbordes en celular');
+  // Pago con link de Mercado Pago (uno por plan)
+  const pays = await page.$$eval('[data-bzpay]', x => x.map(b => b.dataset.bzpay));
+  ok(pays.join('|') === 'emprende|equipo|pro', 'cada plan pago tiene su botón para pagar: ' + pays.join(', '));
+  const links = {};
+  for (const k of pays) { await page.click(`[data-bzpay="${k}"]`); await page.waitForSelector('#bzpgo'); links[k] = await page.getAttribute('#bzpgo', 'href');
+    if (k === 'pro') { const m = decodeURIComponent(await page.getAttribute('#bzpmail', 'href')); ok(/Pagué el plan Pro/.test(m) && m.includes(tid) && /se activa a mano/.test(await page.textContent('#layer')), 'el aviso de pago lleva la empresa y el plan, y explica que se activa a mano'); }
+    await page.evaluate(() => closeLayer()); }
+  ok(links.emprende === 'https://mpago.la/265e8G4' && links.equipo === 'https://mpago.la/1Ge9xru' && links.pro === 'https://mpago.la/2K7f9nE', 'cada botón abre el link de su plan');
+  ok(!/todavía no está habilitado/.test(await page.textContent('#main')), 'ya no dice que el pago no está habilitado');
   ok(!errs.length, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(fails.length ? `\n${fails.length} FALLAS` : '\nTODO OK'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -35,11 +35,11 @@ function bzUsage(){
 }
 const bzN=n=>n>=BZ_INF?'sin límite':n.toLocaleString('es-AR');
 
-/* Aviso de límite: explica qué pasó y qué hacer (sin cobro online todavía: se pide por mail) */
+/* Aviso de límite: explica qué pasó y qué hacer (el pago es por link de Mercado Pago, en Configuración → Plan) */
 function bzUpgrade(msg){
   const p=bzPlan();
-  modal('Llegaste al límite de tu plan',`<p>${esc(msg)}</p><p class="small muted" style="margin-top:12px">Tu plan es <b>${p?BZ_PNAME[p.key]:'Gratis'}</b>. El pago online todavía no está habilitado: si necesitás un plan más grande, escribinos y lo activamos.</p>`,
-    `<button class="btn" data-close>Cerrar</button><a class="btn" href="#/app/config/plan" data-close>Ver planes</a><a class="btn btn-primary" href="mailto:${BZ_CONTACTO}?subject=${encodeURIComponent('Quiero cambiar de plan en Brandazo · '+(S.company?S.company.name:''))}">Pedir otro plan</a>`);
+  modal('Llegaste al límite de tu plan',`<p>${esc(msg)}</p><p class="small muted" style="margin-top:12px">Tu plan es <b>${p?BZ_PNAME[p.key]:'Gratis'}</b>. Podés pasar a un plan más grande y pagarlo con Mercado Pago.</p>`,
+    `<button class="btn" data-close>Cerrar</button><a class="btn btn-primary" href="#/app/config/plan" data-close>Ver planes y pagar</a>`);
 }
 /* ¿Se puede sumar uno más? Si no, muestra el aviso y devuelve false */
 function bzCanAdd(k,opts={}){
@@ -88,7 +88,7 @@ function bzCanAdd(k,opts={}){
     const usage=`<section class="card" style="margin-bottom:24px"><div class="card-head"><div><h3>Plan actual</h3><p class="small muted">${esc(S.company.name)}</p></div><span class="badge badge-brand">${esc(cur.n)}</span></div>
       <p class="small" style="margin-bottom:12px">${st}</p>
       <div class="bz-uses">${row('Usuarios (con invitaciones)',u.users,L.users)}${row('Unidades de negocio',u.units,L.units)}${row('Contenidos este mes',u.contents,L.contentsMonth)}${row('Contactos en el CRM',null,L.contacts)}${row('Mails por mes',null,L.mailsMonth)}</div>
-      <p class="small muted" style="margin-top:12px">¿Necesitás más? El pago online todavía no está habilitado: <a href="mailto:${BZ_CONTACTO}?subject=${encodeURIComponent('Quiero cambiar de plan en Brandazo · '+S.company.name)}">escribinos</a> y lo activamos.</p></section>`;
+      <p class="small muted" style="margin-top:12px">¿Necesitás más? Elegí un plan abajo y pagalo con Mercado Pago. Si tenés dudas, <a href="mailto:${BZ_CONTACTO}?subject=${encodeURIComponent('Consulta sobre planes de Brandazo · '+S.company.name)}">escribinos</a>.</p></section>`;
     const h=_cp();
     // Reemplaza el aviso «sin costo» y la tarjeta «Plan actual» de la etapa 1 por el plan real
     return h.replace(/^\s*<div class="alert alert-info"[\s\S]*?<\/div><\/div>/,'').replace(/<section class="card" style="margin-bottom:24px">[\s\S]*?<\/section>/,usage); }; }
