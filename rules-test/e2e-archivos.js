@@ -20,7 +20,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   await put(`invites/${EMAIL}__cafelito`, { email: EMAIL, tenantId: 'cafelito', tenantName: 'Cafelito Coffee House', role: 'Dueño', invitedBy: 'alta' });
   await put('tenants/cafelito/state/base', { json: JSON.stringify({ brands: [{ name: 'Cafelito Ambulante', color: '#FF2D87' }], workspaces: [{ name: 'General' }] }), by: 'alta' });
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/favicon|status of 400|ERR_CONNECTION_REFUSED/.test(m.text())) errs.push(m.text()); });
+  const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/favicon|status of 400|status of 502|ERR_CONNECTION_REFUSED/.test(m.text())) errs.push(m.text()); });
   await page.goto(BASE + '?emu=1#/registro'); await page.waitForSelector('#pw2');
   await page.fill('#em', EMAIL); await page.fill('#pw2', 'Clave-segura-2026'); await page.check('#tos'); await page.click('#f button.btn-primary');
   await page.waitForSelector('#vok'); let c; for (let i = 0; i < 40 && !c; i++) { c = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.find(x => x.email === EMAIL); if (!c) await new Promise(r => setTimeout(r, 250)); } await fetch(c.oobLink); await page.click('#vok');

@@ -194,3 +194,16 @@ _Última actualización: 2026-12-11_
 3. **Sin una solapa por tipo:** todo dentro de «Ventas», con filtro por tipo de venta.
 4. **Reservas de salas:** sin precio y sin sumar en Ventas; es algo propio de Cafelito (se mantiene como está, no se generaliza).
 5. **Plantillas por rubro:** las más comunes; se saca «coworking». Propuesta: Gastronomía, Servicios profesionales/consultoría, Comercio y tienda online, Educación y cursos, Salud y bienestar (turnos) y una genérica. (A confirmar con Melina al empezar la etapa 1 del CRM.)
+
+## 2026-12-11 · Arreglos previos al lanzamiento (revisión de QA, UX/UI, Front-end y Back-end)
+- **Nada de Cafelito en otras empresas:** valores por defecto neutros (unidades, remitente, textos de ejemplo, link de campañas, mail de primera compra). El mail usa el nombre de la empresa; el lema y el Instagram salen de `tenants/{t}/settings/mail` (`brandName`, `tagline`, `instagram`), que carga la plataforma. Cafelito conserva «Let coffee connect us.» y @cafelito.co con ese documento. Los nombres internos (`cafelito-eventos`, `/integrations/cafelito/*`) no se tocan: son contratos con la web de Cafelito.
+- **Remitente:** si queda vacío sale solo la dirección; no se aceptan nombres que imiten a Mercado Pago, bancos, ARCA/AFIP, Google, Meta o Brandazo.
+- **Trabajo en equipo:** cada parte del estado se guarda con transacción; si otra persona la cambió, se fusiona por registro (id) y por campo. Lo que una persona borra queda borrado. Los cambios del equipo se ven en vivo. Un error en una empresa no frena a las demás y ya no se reescribe todo después de un error. Prueba: `rules-test/e2e-equipo.js`.
+- **Cambiar de empresa / cerrar sesión:** los datos en vivo del CRM se descartan si son de otra empresa; al cerrar sesión se recarga la página.
+- **Pantallas sin simulaciones (sitio real):** Métricas muestra solo datos reales (contenidos, campañas, link a CRM → Resumen) y Google Ads; Seguridad muestra lo que existe y «Próximamente» lo que falta; Roles describe lo que se aplica en el servidor; se oculta el UI Kit; Inicio muestra el estado real de los módulos.
+- **Roles en el servidor:** cambiar estado de ventas (cancelar/devolver): Dueño, Admin, Ventas. Cargar ventas, canjear cupones, tomar/cambiar reservas: también Atención. Bloquear horarios: Dueño, Admin. Ganar una cotización (o tocar `won`): Dueño, Admin, Ventas (regla de Firestore). Marketing no carga ventas. Todavía cualquier integrante puede editar estrategia, contenidos y campañas (pendiente: roles a medida).
+- **Reservas desde la web (sin clave):** IP tomada del último valor de `X-Forwarded-For`; como mucho 30 reservas web por día por sitio (`publicSites/{sitio}.dailyMax`); hasta 120 días antes; 2 por día por teléfono **o** email. Turnstile sigue opcional (necesita la cuenta de Cloudflare).
+- **Bajas:** un formulario web nunca vuelve a suscribir a quien pidió la baja.
+- **Mail de primera compra:** solo a quien aceptó promociones (antes también a quien no había respondido) y con link de baja y encabezado `List-Unsubscribe`. En Cafelito hoy: 5 contactos aceptaron, 10 rechazaron y 5 no respondieron (a esos 5 ya no les llega).
+- **Procesos programados:** un error en una empresa no corta a las demás; ids con «/» y fechas mal cargadas ya no los rompen.
+- **Landing:** dice la prueba de 14 días y que las conexiones con la web las hacemos nosotros.

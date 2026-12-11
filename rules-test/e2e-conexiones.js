@@ -25,7 +25,7 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/PERMISSION_DENIED|favicon|status of 400/.test(m.text())) errs.push(m.text()); });
   await page.goto(BASE + '?emu=1#/registro'); await page.waitForSelector('#pw2');
   await page.fill('#em', EMAIL); await page.fill('#pw2', 'Clave-segura-2026'); await page.check('#tos'); await page.click('#f button.btn-primary');
-  await page.waitForSelector('#vok'); const code = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.find(c => c.email === EMAIL); await fetch(code.oobLink); await page.click('#vok');
+  await page.waitForSelector('#vok'); let code; for (let i = 0; i < 40 && !code; i++) { code = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.find(c => c.email === EMAIL); if (!code) await new Promise(r => setTimeout(r, 250)); } await fetch(code.oobLink); await page.click('#vok');
   await page.waitForSelector('.app', { timeout: 20000 });
 
   // Redes: sin conectar
