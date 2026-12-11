@@ -17,7 +17,7 @@ const shCloud=()=>!!(S.company&&S.company.cloud&&typeof fbDb!=='undefined'&&fbDb
 
 /* ¿Cómo vende cada unidad? explícito en la unidad, o «tienda» si ya le llegaron pedidos */
 function unitSells(name){ const b=S.brands.find(x=>x.name===name); if(b&&b.sells) return b.sells;
-  return SH.orders.some(o=>o.brand===name)?'tienda':'crm'; }
+  return SH.tid===(S.company&&S.company.tid)&&SH.orders.some(o=>o.brand===name)?'tienda':'crm'; }
 
 function shListen(){
   if(!shCloud()) return; const c=S.company;
@@ -104,7 +104,7 @@ function shOrder(id){
   const _bm=brandModal;
   brandModal=function(i){ _bm(i); const ok=$('#ok'), nm=$('#bnm'); if(!ok||!nm) return;
     const cur=i!=null?(S.brands[i].sells||unitSells(S.brands[i].name)):'crm';
-    nm.closest('.field').insertAdjacentHTML('afterend',`<div class="field"><label for="usells">Cómo se cierra la venta</label><select class="select" id="usells"><option value="crm" ${cur==='crm'?'selected':''}>Con el contacto, en el CRM (ej.: Cafelito Ambulante)</option><option value="tienda" ${cur==='tienda'?'selected':''}>En la tienda online, con el carrito (ej.: Cafelito Cakes)</option><option value="suscripcion" ${cur==='suscripcion'?'selected':''}>Con una suscripción mensual (ej.: Cafelito Work)</option><option value="inscripcion" ${cur==='inscripcion'?'selected':''}>Con la inscripción a un curso (ej.: Cafelito Academy)</option></select><span class="hint small muted">Define de dónde salen las ventas de sus campañas, funnel y objetivos.</span></div>`);
+    nm.closest('.field').insertAdjacentHTML('afterend',`<div class="field"><label for="usells">Cómo se cierra la venta</label><select class="select" id="usells"><option value="crm" ${cur==='crm'?'selected':''}>Con el contacto, en el CRM (ej.: eventos o trabajos a medida)</option><option value="tienda" ${cur==='tienda'?'selected':''}>En la tienda online, con el carrito (ej.: productos)</option><option value="suscripcion" ${cur==='suscripcion'?'selected':''}>Con una suscripción mensual (ej.: membresías)</option><option value="inscripcion" ${cur==='inscripcion'?'selected':''}>Con la inscripción a un curso (ej.: talleres)</option></select><span class="hint small muted">Define de dónde salen las ventas de sus campañas, funnel y objetivos.</span></div>`);
     const orig=ok.onclick;
     ok.onclick=async ev=>{ const v=$('#usells').value, name=$('#bnm').value.trim(); await orig(ev);
       const b=S.brands.find(x=>x.name===name); if(b&&b.sells!==v&&!$('#layer .modal')){ b.sells=v; render(); } };

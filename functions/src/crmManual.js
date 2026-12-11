@@ -29,6 +29,7 @@ async function handleManual(req, deps) {
   const member = await tenantRef.collection('members').doc(user.uid).get();
   if (!member.exists) return fail(403, 'NOT_MEMBER', 'No sos parte de esta empresa.');
   const by = member.data().name || user.name || user.email || 'Equipo';
+  const role = member.data().role, deny = roleDenied(b, role); if (deny) return fail(403, 'FORBIDDEN', deny);
   const gate = await planGate(b, tenantRef, deps); if (gate) return gate;
   if (b.kind === 'order') return handleManualOrder(b, { deps, user, by, tenantRef });
   if (b.kind === 'order-status') return handleOrderStatus(b, { deps, user, by, tenantRef });
@@ -69,14 +70,14 @@ async function handleManual(req, deps) {
   const out = await deps.db.runTransaction(async tx => {
     const [byPhone, byMail, sSnap, pSnap] = await Promise.all([tx.get(phoneRef), mailRef ? tx.get(mailRef) : null, tx.get(settingsRef), tx.get(pipelineRef)]);
     const settings = sSnap.exists ? sSnap.data() : {};
-    const brand = settings.brand || 'Cafelito Ambulante';
+    const brand = settings.brand || str(b.brand, 120) || null;
     let contactId = byPhone.exists ? byPhone.data().contactId : byMail && byMail.exists ? byMail.data().contactId : null;
     const contactRef = contactId ? tenantRef.collection('contacts').doc(contactId) : tenantRef.collection('contacts').doc();
     const prev = contactId ? await tx.get(contactRef) : null, contact = prev && prev.exists ? prev.data() : null;
     const source = { channel: `Carga manual · ${channel}`, manual: true, createdBy: user.uid, createdByName: by };
     // Contacto solo: tipo (Lead/Cliente) y unidades de negocio elegidas; con evento: Lead de la unidad del tablero
     const units = !ev && Array.isArray(b.units) ? [...new Set(b.units.map(u => str(u, 120)).filter(Boolean))].slice(0, 10) : [];
-    const cBrand = ev ? brand : (units[0] || brand), cTags = ev ? [brand] : (units.length ? units : [brand]), cType = !ev && b.type === 'Cliente' ? 'Cliente' : 'Lead';
+    const cBrand = ev ? brand : (units[0] || brand), cTags = (ev ? [brand] : (units.length ? units : [brand])).filter(Boolean), cType = !ev && b.type === 'Cliente' ? 'Cliente' : 'Lead';
     if (contact) {
       const tags = [...new Set([...(Array.isArray(contact.tags) ? contact.tags : []), ...cTags])];
       tx.update(contactRef, { updatedAt: at, tags, ...(cType === 'Cliente' ? { type: 'Cliente' } : {}), ...(email && !contact.email ? { email } : {}), ...(ev ? { quoteCount: deps.FieldValue.increment(1), lastQuoteAt: at } : {}) });
@@ -132,7 +133,7 @@ async function handleManualOrder(b, { deps, user, by, tenantRef }) {
   const now = deps.now ? deps.now() : new Date(), at = deps.Timestamp.fromDate(now);
   const total = items.reduce((a, i) => a + i.quantity * i.unitPriceMinor, 0);
   const paidAt = deps.Timestamp.fromDate(new Date(paidDate + 'T12:00:00-03:00'));
-  const brand = str(b.brand, 120) || 'Cafelito Cakes';
+  const brand = str(b.brand, 120) || null;
   const orderRef = tenantRef.collection('orders').doc(paymentId ? 'MP-' + paymentId : 'MAN-' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6));
   const phone = phoneRaw ? normalizePhoneAR(phoneRaw) : null;
   const phoneRef = phone ? tenantRef.collection('contactsByPhone').doc(phone.key) : null;
@@ -153,9 +154,9 @@ async function handleManualOrder(b, { deps, user, by, tenantRef }) {
       attribution: utm ? { utmCampaign: utm } : null, utmCampaign: utm, source, notes: str(o.notes, 1000), warnings: [],
       history: [{ status, at: now.toISOString(), eventId: 'manual', stale: false, by }], firstReceivedAt: at, updatedAt: at });
     if (contact) tx.update(contactRef, { updatedAt: at, lastOrderAt: at, orderCount: deps.FieldValue.increment(1), orderSpentMinor: deps.FieldValue.increment(total), type: 'Cliente',
-      ...(email && !contact.email ? { email } : {}), ...(Array.isArray(contact.tags) && !contact.tags.includes(brand) ? { tags: [...contact.tags, brand] } : {}) });
+      ...(email && !contact.email ? { email } : {}), ...(Array.isArray(contact.tags) && brand && !contact.tags.includes(brand) ? { tags: [...contact.tags, brand] } : {}) });
     else tx.set(contactRef, { name, phoneRaw: phoneRaw || null, phoneE164: phone ? phone.e164 : null, phoneDisplay: phone ? phone.display : null, phoneNormalized: phone ? phone.normalized : false,
-      email: email || null, brand, type: 'Cliente', tags: [brand], firstSource: { ...source, at }, marketingConsent: null, orderCount: 1, orderSpentMinor: total, lastOrderAt: at, quoteCount: 0, createdAt: at, updatedAt: at });
+      email: email || null, brand, type: 'Cliente', tags: brand ? [brand] : [], firstSource: { ...source, at }, marketingConsent: null, orderCount: 1, orderSpentMinor: total, lastOrderAt: at, quoteCount: 0, createdAt: at, updatedAt: at });
     if (phoneRef && !byPhone.exists) tx.set(phoneRef, { contactId: contactRef.id, createdAt: at });
     if (mailRef && !byMail.exists) tx.set(mailRef, { contactId: contactRef.id, createdAt: at });
     tx.set(tenantRef.collection('audit').doc(), { at, by: user.uid, byName: by, action: 'venta-tienda-manual', orderId: orderRef.id, contactId: contactRef.id });
@@ -185,6 +186,18 @@ async function handleOrderStatus(b, { deps, user, by, tenantRef }) {
   });
   if (out.missing) return fail(404, 'NOT_FOUND', 'No se encontró la venta.');
   return { status: 200, body: { id, status, unchanged: !!out.same } };
+}
+
+/* Qué rol puede hacer cada acción (el navegador también lo muestra, pero la regla vale acá).
+   Dueño y Admin: todo. Ventas y Atención: cargar y atender ventas y reservas. Marketing: contactos y envíos (los envíos los confirma Dueño/Admin). */
+const SELLERS = ['Dueño', 'Admin', 'Ventas', 'Atención'];
+function roleDenied(b, role) {
+  const k = b.kind || 'contact';
+  if (['order-status', 'sub-status', 'enr-status'].includes(k) && !['Dueño', 'Admin', 'Ventas'].includes(role)) return 'Solo Dueño, Admin o Ventas pueden cambiar el estado de una venta.';
+  if (['order', 'subscription', 'enrollment', 'coupon-redeem'].includes(k) && !SELLERS.includes(role)) return 'Tu rol no puede cargar ventas. Pedíselo a alguien de Ventas o a un Admin.';
+  if (k === 'cw-reserve' && b.mode === 'bloqueo' && !['Dueño', 'Admin'].includes(role)) return 'Solo Dueño o Admin pueden bloquear horarios de las salas.';
+  if (['cw-reserve', 'cw-cancel', 'cw-move'].includes(k) && !SELLERS.includes(role)) return 'Tu rol no puede tomar ni cambiar reservas de salas.';
+  return '';
 }
 
 /* Límites del plan (etapa 2 de Planes). Devuelve la respuesta de error o null si se puede seguir.

@@ -16,7 +16,7 @@ function manForm(withEvent=true,pre={}){
   if(!(S.company&&S.company.cloud)) return toast('La carga manual está en la versión en la nube');
   evListen();
   const members=[...new Set(S.members.filter(m=>m.status==='Activo').map(m=>m.name||m.email).filter(Boolean))];
-  const brand=(EV.settings&&EV.settings.brand)||'Cafelito Ambulante';
+  const brand=(EV.settings&&EV.settings.brand)||((S.brands.find(b=>typeof unitSells==='function'&&unitSells(b.name)==='crm')||S.brands[0]||{}).name)||'';
   const camps=M().campaigns.filter(c=>c.brand===brand);
   const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   modal(withEvent?'Cargar pedido de presupuesto':'Nuevo contacto',`
@@ -88,7 +88,6 @@ function manSaleForm(pre={}){
   if(!(S.company&&S.company.cloud)) return toast('La carga de ventas está en la versión en la nube');
   evListen();
   const units=S.brands.filter(b=>typeof unitSells==='function'&&unitSells(b.name)==='tienda').map(b=>b.name);
-  if(!units.length&&S.brands.some(b=>b.name==='Cafelito Cakes')) units.push('Cafelito Cakes');
   const today=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
   const row=()=>`<div class="sale-row"><input class="input" data-sin placeholder="Producto (ej.: Pistacho & Frambuesa)" maxlength="160" aria-label="Producto"><input class="input" data-sq type="number" min="1" value="1" aria-label="Cantidad"><div class="sale-price"><span class="muted">$</span><input class="input" data-sp inputmode="decimal" placeholder="Precio" style="text-align:right" aria-label="Precio"></div><button type="button" class="icon-btn" data-sdel aria-label="Quitar producto">${ic('trash')}</button></div>`;
   const camps=u=>M().campaigns.filter(c=>c.brand===u);
@@ -104,7 +103,7 @@ function manSaleForm(pre={}){
    <div class="field"><label for="slc">Campaña (opcional)</label><select class="select" id="slc"></select></div>
    <div class="field"><label for="slno">Notas (opcional)</label><input class="input" id="slno" maxlength="1000" placeholder="Ej.: dedicatoria, aclaraciones"></div>`,
    `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="slok">Cargar venta</button>`);
-  const unit=()=>$('#slu')?$('#slu').value:(units[0]||'Cafelito Cakes');
+  const unit=()=>$('#slu')?$('#slu').value:(units[0]||'');
   const fillC=()=>{ $('#slc').innerHTML=`<option value="">Sin campaña</option>`+camps(unit()).map(c=>`<option value="${esc(campCode(c))}">${esc(c.name)}</option>`).join(''); }; fillC(); if($('#slu')) $('#slu').onchange=fillC;
   const tot=()=>{ let t=0; $$('#slrows .sale-row').forEach(r=>{ const p=evParseMoney(r.querySelector('[data-sp]').value), q=+r.querySelector('[data-sq]').value||0; if(p) t+=p*q; }); $('#sltot').textContent=evMoney(t); return t; };
   const bind=()=>{ $$('#slrows [data-sdel]').forEach(b=>b.onclick=()=>{ if($$('#slrows .sale-row').length>1){ b.closest('.sale-row').outerHTML=''; tot(); } }); $$('#slrows input').forEach(i=>i.oninput=tot); };
@@ -159,9 +158,9 @@ function manSaleForm(pre={}){
       act.innerHTML=`<button type="button" class="btn" data-regsale>${ic('plus')} Registrar venta</button>`; wa.appendChild(act);
       act.querySelector('[data-regsale]').onclick=()=>{ closeLayer();
         modal('Registrar venta',`<p class="small muted" style="margin-bottom:12px">${esc(c.name||'')} · elegí qué compró.</p><div style="display:grid;gap:8px">
-          <button type="button" class="btn" data-rs="evento">${ic('calendar')} Cotización de un evento (Cafelito Ambulante)</button>
+          <button type="button" class="btn" data-rs="evento">${ic('calendar')} Pedido de presupuesto${EV.settings&&EV.settings.brand?' ('+esc(EV.settings.brand)+')':''}</button>
           <button type="button" class="btn" data-rs="tienda">${ic('dollar')} Compra en la tienda (ya pagada)</button></div>
-          <p class="small muted" style="margin-top:12px">Suscripciones de Work e inscripciones de Academy: próximamente.</p>`,`<button class="btn" data-close>Cancelar</button>`);
+          <p class="small muted" style="margin-top:12px">Suscripciones e inscripciones: próximamente.</p>`,`<button class="btn" data-close>Cancelar</button>`);
         $$('#layer [data-rs]').forEach(b=>b.onclick=()=>{ const k=b.dataset.rs; closeLayer(); if(k==='evento') manForm(true,pre); else manSaleForm(pre); }); }; }
   };
 })();

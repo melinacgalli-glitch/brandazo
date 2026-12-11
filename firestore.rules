@@ -90,7 +90,10 @@ service cloud.firestore {
           && (!('proposal' in request.resource.data) || request.resource.data.proposal == null || (request.resource.data.proposal.amountMinor is int && request.resource.data.proposal.amountMinor > 0))
           && (request.resource.data.stage != 'ganada' || (request.resource.data.won.amountMinor is int && request.resource.data.won.amountMinor > 0
                 && request.resource.data.won.depositMinor is int && request.resource.data.won.depositMinor >= 0 && request.resource.data.won.depositMinor <= request.resource.data.won.amountMinor))
-          && (!(request.resource.data.stage in ['contactado', 'en-negociacion']) || request.resource.data.nextFollowUpAt is timestamp);
+          && (!(request.resource.data.stage in ['contactado', 'en-negociacion']) || request.resource.data.nextFollowUpAt is timestamp)
+          // Ganar (o deshacer una ganada) bloquea fechas en la web: solo Dueño, Admin o Ventas
+          && ((request.resource.data.stage != 'ganada' && resource.data.stage != 'ganada' && !('won' in request.resource.data.diff(resource.data).affectedKeys()))
+              || myRole(t) in ['Dueño', 'Admin', 'Ventas']);
         allow create, delete: if false;
       }
 

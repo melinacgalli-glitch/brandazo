@@ -36,7 +36,8 @@ async function captureCore(deps, tenantRef, body, bodyHash, now) {
       const tags = [...new Set([...(Array.isArray(prev.tags) ? prev.tags : []), ...(unit ? [unit] : [])])];
       tx.update(cRef, { updatedAt: at, lastWebAt: at, webCount: deps.FieldValue.increment(1), tags, ...(client && prev.type !== 'Cliente' ? { type: 'Cliente' } : {}),
         ...(email && !prev.email ? { email } : {}), ...(phone && !prev.phoneE164 && !prev.phoneRaw ? { phoneRaw: body.contact.phone, phoneE164: phone.e164, phoneDisplay: phone.display, phoneNormalized: phone.normalized } : {}),
-        ...(consent ? { marketingConsent: consent } : {}) });
+        // Quien pidió la baja no vuelve a quedar suscripto por un formulario web (la baja se respeta siempre)
+        ...(consent && !(prev.marketingConsent && prev.marketingConsent.granted === false && consent.granted) ? { marketingConsent: consent } : {}) });
     } else {
       tx.set(cRef, { name: body.contact.name, phoneRaw: body.contact.phone || null, phoneE164: phone ? phone.e164 : null, phoneDisplay: phone ? phone.display : null, phoneNormalized: phone ? phone.normalized : false,
         email, brand: unit || 'Cafelito', type: client ? 'Cliente' : 'Lead', tags: unit ? [unit] : [], firstSource: { ...source, attribution, at }, marketingConsent: consent,

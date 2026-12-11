@@ -7,7 +7,7 @@
 const BZ_PLANES=[
   {k:'gratis',n:'Gratis',usd:0,para:'Para probar y ordenar una marca.',f:['1 usuario','1 empresa y 1 unidad de negocio','Estrategia completa','20 contenidos por mes','CRM hasta 100 contactos']},
   {k:'emprende',n:'Emprendé',usd:20,para:'Para emprendedoras y marcas personales.',f:['2 usuarios','1 empresa y 2 unidades','Contenidos ilimitados con aprobaciones','CRM hasta 1.000 contactos','Ventas: tienda, servicios, suscripciones y cursos','500 mails por mes','1 automatización','1 red conectada (próximamente)','Soporte por mail']},
-  {k:'equipo',n:'Equipo',usd:40,para:'Para pymes con equipo y varias líneas de negocio.',top:true,f:['5 usuarios','1 empresa y 5 unidades','Todo lo de Emprendé','CRM hasta 5.000 contactos','2.000 mails por mes','Todas las automatizaciones','Formularios y tienda de tu web conectados','Reservas de salas','3 redes conectadas (próximamente)']},
+  {k:'equipo',n:'Equipo',usd:40,para:'Para pymes con equipo y varias líneas de negocio.',top:true,f:['5 usuarios','1 empresa y 5 unidades','Todo lo de Emprendé','CRM hasta 5.000 contactos','2.000 mails por mes','Todas las automatizaciones','Formularios y tienda de tu web conectados (los conectamos nosotros)','Reservas de salas','3 redes conectadas (próximamente)']},
   {k:'pro',n:'Pro',usd:70,para:'Para varios negocios o agencias chicas.',f:['15 usuarios','3 empresas y unidades sin límite','Todo lo de Equipo','CRM hasta 20.000 contactos','10.000 mails por mes','10 redes conectadas (próximamente)','Soporte prioritario por WhatsApp']}];
 const bzAnual=p=>p.usd*10;
 (function(){

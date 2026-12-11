@@ -62,7 +62,7 @@ roApply(); roStatement();
     try{ const r=await fetch('/version.json?t='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const j=await r.json();
       if(j.v&&j.v!==cur){ shown=true; const el=document.createElement('div'); el.className='toast update-bar'; el.setAttribute('role','status');
         el.innerHTML=`${ic('refresh')}<span>Hay una versión nueva de Brandazo.</span><button type="button">Actualizar</button>`;
-        el.querySelector('button').onclick=()=>{ try{ if(window.cloudSave) window.cloudSave(); }catch(e){} setTimeout(()=>location.reload(),400); };
+        el.querySelector('button').onclick=async()=>{ try{ if(typeof flushCloud==='function') await flushCloud(); }catch(e){} location.reload(); };
         $('#toasts').appendChild(el); } }catch(e){} };
   setInterval(check,5*60*1000); document.addEventListener('visibilitychange',check); setTimeout(check,15000);
 })();

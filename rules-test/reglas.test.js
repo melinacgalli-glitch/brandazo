@@ -183,6 +183,18 @@ test('ciclo de vida: cada etapa con sus datos mínimos, en centavos', async () =
   await assertFails(updateDoc(ref, { 'estimate.brandazoSubtotalMinor': 5 }));
 });
 
+test('ganar una cotización (bloquea fechas en la web): solo Dueño, Admin o Ventas', async () => {
+  const mkt = { uid: 'u-mkt', email: 'mkt@cafelito.test', email_verified: true };
+  await env.withSecurityRulesDisabled(async ctx => { const f = ctx.firestore();
+    await setDoc(doc(f, 'tenants/cafelito/members/u-mkt'), { uid: 'u-mkt', email: mkt.email, role: 'Marketing' });
+    await setDoc(doc(f, 'tenants/cafelito/opportunities/op9'), { stage: 'contactado', owner: 'Melina Galli', nextFollowUpAt: Timestamp.now() }); });
+  const won = { stage: 'ganada', nextFollowUpAt: null, won: { amountMinor: 100000, depositMinor: 50000, depositPaid: true, depositPaidAt: null, balancePaid: false, balancePaidAt: null } };
+  await assertFails(updateDoc(doc(db(mkt), 'tenants/cafelito/opportunities/op9'), won));
+  await assertSucceeds(updateDoc(doc(db(mkt), 'tenants/cafelito/opportunities/op9'), { owner: 'Otra persona' }));
+  await assertSucceeds(updateDoc(doc(db(dueno), 'tenants/cafelito/opportunities/op9'), won));
+  await assertFails(updateDoc(doc(db(mkt), 'tenants/cafelito/opportunities/op9'), { 'won.depositPaid': false }));
+});
+
 test('historia (actividades): se agrega a nombre propio y no se borra', async () => {
   const a = { opportunityId: 'op1', contactId: 'c1', at: serverTimestamp(), by: 'u-ventas', byName: 'Ventas', type: 'contacto', via: 'WhatsApp', text: 'Le pasé el menú' };
   await assertSucceeds(setDoc(doc(db(ventas), 'tenants/cafelito/activities/a1'), a));

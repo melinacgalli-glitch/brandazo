@@ -28,7 +28,7 @@ function envForm(ids,segName){
   modal(`Enviar un mail${segName?` · ${esc(segName)}`:''}`,`
     <section class="env-step"><h4><span class="env-n">1</span>A quién le llega</h4><div id="envaud" class="small muted">Revisando ${ids.length} persona${ids.length===1?'':'s'}…</div></section>
     <section class="env-step"><h4><span class="env-n">2</span>Qué dice</h4>
-      <div class="form-grid">${F('envfrom','Desde (nombre)',`value="${esc(ac.fromName&&ac.fromName!=='Cafelito'?ac.fromName:'Cafelito Avisos')}" maxlength="60"`)}${F('envreply','Responden a (email)',`type="email" value="${esc(ac.replyTo||'')}" maxlength="200"`)}</div>
+      <div class="form-grid">${F('envfrom','Desde (nombre)',`value="${esc(ac.fromName||S.company.name)}" maxlength="60"`)}${F('envreply','Responden a (email)',`type="email" value="${esc(ac.replyTo||'')}" maxlength="200"`)}</div>
       ${F('envsub','Asunto','maxlength="200" placeholder="Ej.: Esta Navidad, un regalo para vos 🎄"')}
       <div class="field"><label for="envbody">Texto</label><textarea class="input" id="envbody" rows="7" maxlength="6000" placeholder="¡Hola, {{nombre}}!&#10;&#10;Escribí el mensaje…&#10;&#10;{{regalo}}"></textarea>
         <span class="hint small muted">{{nombre}} pone el nombre de cada persona · {{regalo}} pone el código (si no lo ponés, va al final) · **así** queda en negrita · una línea en blanco separa párrafos.</span><span class="err" role="alert"></span></div>

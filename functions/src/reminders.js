@@ -47,6 +47,7 @@ async function sendReminders(deps) {
   const out = [];
   const tenants = deps.tenantIds || (await deps.db.collection('tenants').get()).docs.map(d => d.id);
   for (const tid of tenants) {
+    try {
     const T = `tenants/${tid}`;
     const ops = (await deps.db.collection(`${T}/opportunities`).where('nextFollowUpAt', '<=', deps.Timestamp.fromMillis(endOfDay)).get()).docs
       .map(d => ({ id: d.id, ...d.data() })).filter(o => OPEN.includes(o.stage));
@@ -67,11 +68,11 @@ async function sendReminders(deps) {
       const items = [];
       for (const o of list.sort((a, b) => a.nextFollowUpAt.toMillis() - b.nextFollowUpAt.toMillis())) {
         const c = o.contactId ? (await deps.db.doc(`${T}/contacts/${o.contactId}`).get()).data() || {} : {};
-        const last = (await deps.db.collection(`${T}/activities`).where('opportunityId', '==', o.id).get()).docs.map(d => d.data()).filter(a => a.text).sort((a, b) => (b.at ? b.at.toMillis() : 0) - (a.at ? a.at.toMillis() : 0))[0];
+        const last = (await deps.db.collection(`${T}/activities`).where('opportunityId', '==', o.id).get()).docs.map(d => d.data()).filter(a => a.text).sort((a, b) => (b.at && b.at.toMillis ? b.at.toMillis() : 0) - (a.at && a.at.toMillis ? a.at.toMillis() : 0))[0];
         const digits = String(c.phoneE164 || '').replace(/\D/g, ''), first = String(c.name || '').split(' ')[0];
         items.push({ name: c.name || (o.title || '').split(' · ')[1] || 'Sin nombre', event: `${(o.event && o.event.type) || 'Evento'} · ${o.event && o.event.date ? fmtDay(o.event.date) : 'sin fecha'}`,
           stage: STAGE[o.stage] || o.stage, amount: money(amount(o)), due: isoLocal(o.nextFollowUpAt.toMillis()), action: o.nextAction || '', lastNote: last ? String(last.text).slice(0, 160) : '',
-          wa: digits ? `https://wa.me/${digits}?text=${encodeURIComponent(`Hola ${first}, te escribo de ${o.brand || 'Cafelito'} por el presupuesto del evento.`)}` : '',
+          wa: digits ? `https://wa.me/${digits}?text=${encodeURIComponent(`Hola ${first}, te escribo${o.brand ? ' de ' + o.brand : ''} por el presupuesto del evento.`)}` : '',
           link: `${APP}/#/app/crm/eventos?t=${encodeURIComponent(tid)}&op=${encodeURIComponent(o.id)}` });
       }
       const late = items.filter(i => i.due < today).length;
@@ -84,6 +85,7 @@ async function sendReminders(deps) {
       await ref.set({ at: deps.Timestamp.fromMillis(now), to: email, count: items.length, opportunities: items.length, providerId: sentId || null });
       out.push({ tid, email, sent: items.length });
     }
+  } catch (e) { console.error('[reminders] empresa', tid, e && e.message); } // una empresa con datos rotos no frena a las demás
   }
   return out;
 }

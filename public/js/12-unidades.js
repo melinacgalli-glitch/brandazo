@@ -23,9 +23,9 @@ const mainName=()=>mainBrand().name||(S.company&&S.company.name)||'Marca princip
       return ref+h; }
     const mp=mainPos(), mb=mainBrand();
     return `<form id="fposm" class="grid g-dash"><section class="card span-8"><div class="card-head"><h3>Posicionamiento de la marca principal</h3><span class="badge">${esc(mainName())}</span></div>
-     <p class="small muted" style="margin-bottom:16px">Es el paraguas de todas las unidades de negocio. Para el posicionamiento de una unidad (por ejemplo Cafelito Cakes), elegila arriba a la derecha.</p>
+     <p class="small muted" style="margin-bottom:16px">Es el paraguas de todas las unidades de negocio. Para el posicionamiento de una unidad (por ejemplo, tu línea de productos), elegila en el selector de unidad, arriba.</p>
      ${mp.statement?`<p class="statement" style="margin-bottom:20px">${esc(mp.statement)}</p>`:''}
-     <div class="field"><label for="mbn">Nombre de la marca principal</label><input class="input" id="mbn" value="${esc(mb.name)}" placeholder="Ej.: Cafelito"><span class="err" role="alert"></span></div>
+     <div class="field"><label for="mbn">Nombre de la marca principal</label><input class="input" id="mbn" value="${esc(mb.name)}" placeholder="Ej.: ${esc(S.company?S.company.name:'Mi marca')}"><span class="err" role="alert"></span></div>
      <div class="field"><label for="mps">Declaración</label><textarea class="input" id="mps" rows="4" placeholder="Para [público] que [necesidad], [marca] es [categoría] que [beneficio], porque [razón para creer].">${esc(mp.statement)}</textarea><span class="hint small muted">Fórmula: para quién, qué es, qué beneficio y por qué creerle.</span></div>
      <div class="field"><label for="mpv">Propuesta de valor</label><textarea class="input" id="mpv" rows="2">${esc(mp.value)}</textarea></div>
      <div class="field"><label for="mpd">Diferenciales</label><textarea class="input" id="mpd" rows="2">${esc(mp.diff)}</textarea></div>
@@ -54,7 +54,7 @@ function unitMap(u){
   const funs=(m.funnels||[]).filter(f=>oIds.has(f.objectiveId));
   const camps=(m.campaigns||[]).filter(c=>c.brand===u.name), campsLinked=camps.filter(c=>c.objectiveId&&oIds.has(c.objectiveId));
   const cloud=S.company&&S.company.cloud&&typeof EV==='object';
-  const sales=cloud&&EV.loaded?EV.ops.filter(o=>o.brand===u.name):null;
+  const sales=cloud&&EV.loaded&&EV.tid===S.company.tid?EV.ops.filter(o=>o.brand===u.name):null;
   const won=sales?sales.filter(o=>o.stage==='ganada'):[];
   const wonAmt=won.reduce((a,o)=>a+((o.won&&o.won.amountMinor)||0),0);
   const steps=[
@@ -86,7 +86,7 @@ function vMapa(){
     $$('[data-unitgo]').forEach(a=>a.onclick=()=>{ const i=S.brands.findIndex(x=>x.name===a.dataset.unitgo); if(i>=0) S.brand=i; });
     $$('[data-gomain]').forEach(a=>a.onclick=()=>{ S.brand=-1; });
     $$('[data-newunit]').forEach(x=>x.onclick=()=>brandModal());
-    if(S.company&&S.company.cloud&&typeof EV==='object'&&typeof evListen==='function'&&!EV.loaded){ evListen(); const t=setInterval(()=>{ if(EV.loaded){ clearInterval(t); if(/estrategia\/mapa/.test(location.hash)&&!$('#layer').children.length) render(); } },700); setTimeout(()=>clearInterval(t),15000); }
+    if(S.company&&S.company.cloud&&typeof EV==='object'&&typeof evListen==="function"&&!(EV.loaded&&EV.tid===S.company.tid)){ evListen(); const t=setInterval(()=>{ if(EV.loaded&&EV.tid===S.company.tid){ clearInterval(t); if(/estrategia\/mapa/.test(location.hash)&&!$('#layer').children.length) render(); } },700); setTimeout(()=>clearInterval(t),15000); }
   };
   VIEWS.estrategia.view=vEstrategia; VIEWS.estrategia.bind=bEstrategia;
 })();

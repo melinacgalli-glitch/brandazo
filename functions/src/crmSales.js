@@ -34,9 +34,9 @@ async function upsertClient(tx, tenantRef, { name, phoneRaw, email }, brand, sou
   return {
     ref, contact,
     write() {
-      if (contact) tx.update(ref, { updatedAt: at, type: 'Cliente', [counter]: deps.FieldValue.increment(1), tags: [...new Set([...(Array.isArray(contact.tags) ? contact.tags : []), brand])], ...(email && !contact.email ? { email } : {}) });
+      if (contact) tx.update(ref, { updatedAt: at, type: 'Cliente', [counter]: deps.FieldValue.increment(1), tags: [...new Set([...(Array.isArray(contact.tags) ? contact.tags : []), brand].filter(Boolean))], ...(email && !contact.email ? { email } : {}) });
       else tx.set(ref, { name, phoneRaw: phoneRaw || null, phoneE164: phone ? phone.e164 : null, phoneDisplay: phone ? phone.display : null, phoneNormalized: phone ? phone.normalized : false,
-        email: email || null, brand, type: 'Cliente', tags: [brand], firstSource: { ...source, at }, marketingConsent: null, [counter]: 1, quoteCount: 0, createdAt: at, updatedAt: at });
+        email: email || null, brand, type: 'Cliente', tags: brand ? [brand] : [], firstSource: { ...source, at }, marketingConsent: null, [counter]: 1, quoteCount: 0, createdAt: at, updatedAt: at });
       if (phoneRef && !byPhone.exists) tx.set(phoneRef, { contactId: ref.id, createdAt: at });
       if (mailRef && !byMail.exists) tx.set(mailRef, { contactId: ref.id, createdAt: at });
     }
@@ -52,7 +52,7 @@ async function handleSale(b, { deps, user, by, tenantRef }) {
     // Servicio de pago único (p. ej. una consultoría): mismo registro que un curso, con su moneda y forma de pago
     const isSvc = !isSub && d.type === 'servicio', cur = isSvc && d.currency === 'USD' ? 'USD' : 'ARS';
     const payMethod = isSvc ? (['transferencia', 'mercadopago', 'efectivo', 'otro'].includes(d.payMethod) ? d.payMethod : 'transferencia') : null, payRef = isSvc ? str(d.payRef, 80) || null : null;
-    const ct = checkContact(b.contact || {}, details), brand = str(b.brand, 120) || (isSub ? 'Cafelito Work' : 'Cafelito Academy');
+    const ct = checkContact(b.contact || {}, details), brand = str(b.brand, 120) || null;
     const ext = mpId(isSub ? d.mpSubscriptionId : d.paymentId), price = money(isSub ? d.priceMinor : d.amountMinor);
     const label = str(isSub ? d.planName : d.courseName, 160), date = str(isSub ? d.startDate : d.paidDate, 10);
     if (!label) details.push({ field: isSub ? 'sub.planName' : 'enr.courseName', issue: isSub ? 'Elegí el plan' : isSvc ? 'Elegí el servicio' : 'Elegí el curso' });

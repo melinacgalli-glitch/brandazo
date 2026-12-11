@@ -114,7 +114,9 @@ if(fbAuth){
     await loadCloud();
   });
 }
-async function cloudSignOut(){ try{ await flushCloud(); }catch(e){} C.unsub.forEach(f=>{try{f()}catch(e){}}); C.unsub=[]; await fbAuth.signOut(); location.hash='#/login'; }
+async function cloudSignOut(){ try{ await flushCloud(); }catch(e){} C.unsub.forEach(f=>{try{f()}catch(e){}}); C.unsub=[]; if(C.watchUnsub) C.watchUnsub(); await fbAuth.signOut();
+  // Se recarga la página: no queda en memoria nada de la sesión anterior (CRM, ventas, contactos) para la próxima persona
+  location.replace(location.pathname+'#/login'); location.reload(); }
 function dropCloudCompanies(){ const keep=[...S.companies.filter(c=>!c.cloud),...C.local]; C.local=[]; S.companies=keep; if(S.company&&S.company.cloud) S.company=keep[0]||null; C.tenants=[]; C.last={}; }
 
 /* ---------- Carga de empresas y datos ---------- */
@@ -188,31 +190,93 @@ function syncBadge(){ const t={ok:['badge-ok','check','En la nube','Todo guardad
   return `<span class="badge ${t[0]}" id="syncst" role="status" aria-live="polite" title="${t[3]}">${ic(t[1])} ${t[2]}</span>`; }
 function setSync(st){ C.sync=st; const el=$('#syncst'); if(el) el.outerHTML=syncBadge().replace('class="badge','class="desk badge');
   clearTimeout(setSync.t); if(st==='saved') setSync.t=setTimeout(()=>setSync('ok'),2500); }
+/* Trabajo en equipo sin pisarse (11/12/2026).
+   - Cada parte se guarda con una transacción: si otra persona la cambió desde que la leímos, se fusionan los cambios
+     (por registro con id: contenidos, campañas, objetivos…; por campo en el resto) en vez de reemplazarla entera.
+   - Mientras la empresa está abierta se escuchan los cambios del equipo y se muestran solos.
+   - Un error en una empresa no frena el guardado de las demás, y nunca se reescribe lo que no cambió. */
+const J=v=>JSON.stringify(v);
+const isRec=x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id!=null;
+function merge3(base,local,remote){
+  if(J(local)===J(remote)) return local; if(J(base)===J(local)) return remote; if(J(base)===J(remote)) return local;
+  if(Array.isArray(local)&&Array.isArray(remote)&&local.every(isRec)&&remote.every(isRec)&&(local.length||remote.length)){
+    const B=new Map((Array.isArray(base)?base:[]).filter(isRec).map(x=>[x.id,x])), L=new Map(local.map(x=>[x.id,x])), R=new Map(remote.map(x=>[x.id,x]));
+    const pick=id=>{ const b=B.get(id), l=L.get(id), r=R.get(id);
+      if(l&&r) return merge3(b,l,r);
+      if(l) return b?null:l;   // estaba y la otra persona lo borró: queda borrado (si no estaba, es nuevo mío)
+      return b?null:r; };      // estaba y lo borré yo: queda borrado (si no estaba, es nuevo de la otra persona)
+    const out=[], seen=new Set();
+    local.forEach(x=>{ seen.add(x.id); const v=pick(x.id); if(v) out.push(v); });
+    remote.forEach((x,k)=>{ if(seen.has(x.id)) return; seen.add(x.id); const v=pick(x.id); if(v) out.splice(Math.min(k,out.length),0,v); });
+    return out;
+  }
+  if(local&&remote&&typeof local==='object'&&typeof remote==='object'&&!Array.isArray(local)&&!Array.isArray(remote)){
+    const b=base&&typeof base==='object'&&!Array.isArray(base)?base:{}, out={};
+    new Set([...Object.keys(local),...Object.keys(remote)]).forEach(k=>{ const inL=k in local, inR=k in remote;
+      if(inL&&inR) out[k]=merge3(b[k],local[k],remote[k]);
+      else if(inL){ if(!(k in b)||J(b[k])!==J(local[k])) out[k]=local[k]; }
+      else if(!(k in b)||J(b[k])!==J(remote[k])) out[k]=remote[k]; });
+    return out;
+  }
+  return local; // el mismo dato cambiado por las dos personas a la vez: queda el último
+}
+function applyPart(st,id,val){ if(id==='base'){ const keep=st.members; Object.assign(st,val); st.members=keep; } else if(id==='x') st.x=val; else if(id.startsWith('m_')) st.m[id.slice(2)]=val; }
+const typing=()=>{ const a=document.activeElement; return !!(a&&a.closest&&a.closest('#root input,#root textarea,#root select,#root [contenteditable]')) || !!$('#layer .modal,#layer .drawer'); };
+function softRender(){ if(typing()){ C.redraw=true; return; } C.redraw=false; render(); }
+document.addEventListener('focusout',()=>setTimeout(()=>{ if(C.redraw&&!typing()) softRender(); },50));
+C.noWrite=new Set();
 async function flushCloud(){
   if(!C.user||!fbDb) return; clearTimeout(C.timer);
-  const batch=fbDb.batch(); let n=0, big=[];
-  for(const c of S.companies.filter(x=>x.cloud)){ const st=STORE.get(c); if(!st) continue;
-    for(const [id,val] of Object.entries(tenantParts(st))){ const json=JSON.stringify(val), key=`${c.tid}/${id}`;
-      if(C.last[key]===json) continue;
-      if(json.length>900000){ big.push(id); continue; }
-      batch.set(fbDb.doc(`tenants/${c.tid}/state/${id}`),{json,updatedAt:TS(),by:C.user.uid}); C.last[key]=json; n++;
-      if(n>=400) break; }
-    try{ if(S.company===c) localStorage.setItem('bz-cur',c.tid); }catch(e){}
-  }
+  if(C.flushing){ C.again=true; return; } C.flushing=true;
+  let wrote=0, merged=false, failed=false, denied=false; const big=[];
+  try{
+    for(const c of S.companies.filter(x=>x.cloud&&!C.noWrite.has(x.tid))){ const st=STORE.get(c); if(!st) continue;
+      try{ if(S.company===c) localStorage.setItem('bz-cur',c.tid); }catch(e){}
+      for(const [id,val] of Object.entries(tenantParts(st))){ const json=J(val), key=`${c.tid}/${id}`;
+        if(C.last[key]===json) continue;
+        if(json.length>900000){ big.push(id); continue; }
+        if(!wrote&&!merged) setSync('pending');
+        const ref=fbDb.doc(`tenants/${c.tid}/state/${id}`), base=C.last[key];
+        try{
+          const res=await fbDb.runTransaction(async tx=>{ const d=await tx.get(ref), server=d.exists?d.data().json:undefined;
+            let out=json, mix=false;
+            if(server!==undefined&&server!==base&&server!==json){ let b,r; try{ b=base===undefined?undefined:JSON.parse(base); r=JSON.parse(server); }catch(e){ r=undefined; }
+              if(r!==undefined){ out=J(merge3(b,val,r)); mix=out!==json; } }
+            if(out!==server) tx.set(ref,{json:out,updatedAt:TS(),by:C.user.uid});
+            return {out,mix}; });
+          C.last[key]=res.out; wrote++;
+          if(res.mix){ applyPart(st,id,JSON.parse(res.out)); merged=true; }
+        }catch(e){ failed=true; if(e.code==='permission-denied'){ denied=true; C.noWrite.add(c.tid); } console.warn('[nube] guardado',c.tid,id,e.code||e.message); break; }
+      }
+    }
+  } finally { C.flushing=false; }
   if(big.length&&!flushCloud.warned){ flushCloud.warned=true; toast('Hay datos muy grandes que no se pudieron guardar en la nube: '+big.join(', ')); }
-  if(!n){ if(C.sync==='pending') setSync('ok'); return; }
-  setSync('pending');
-  try{ await batch.commit(); C.saveErr=false; setSync('saved'); }
-  catch(e){ C.saveErr=true; C.last={}; setSync('error'); toast(e.code==='permission-denied'?'No tenés permiso para guardar en esta empresa.':'No se pudo guardar en la nube. Reintentamos al próximo cambio.'); }
+  if(failed){ C.saveErr=true; setSync('error'); toast(denied?'No tenés permiso para guardar en esa empresa (quizás te cambiaron el rol). Recargá la página.':'No se pudo guardar en la nube. Reintentamos al próximo cambio.'); }
+  else if(wrote||merged){ C.saveErr=false; setSync('saved'); } else if(C.sync==='pending') setSync('ok');
+  if(merged){ softRender(); toast('Se sumaron cambios que hizo otra persona del equipo'); }
+  if(C.again){ C.again=false; cloudSave(); }
 }
+/* Cambios del equipo en vivo: si yo no toqué esa parte, se muestran solos; si la toqué, se fusionan al guardar */
+function watchState(){
+  const c=S.company; if(!c||!c.cloud||!fbDb||C.watchTid===c.tid) return;
+  if(C.watchUnsub) C.watchUnsub(); C.watchTid=c.tid;
+  C.watchUnsub=fbDb.collection(`tenants/${c.tid}/state`).onSnapshot(snap=>{ const st=STORE.get(c); if(!st) return; let changed=false;
+    snap.docChanges().forEach(ch=>{ if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) return;
+      const id=ch.doc.id, key=`${c.tid}/${id}`, json=ch.doc.data().json; if(json===C.last[key]) return;
+      const mine=tenantParts(st)[id]; if(mine!==undefined&&J(mine)!==C.last[key]) return; // tengo cambios sin guardar: se fusionan al guardar
+      let v; try{ v=JSON.parse(json); }catch(e){ return; } C.last[key]=json; applyPart(st,id,v); changed=true; });
+    if(changed&&S.company===c) softRender(); },e=>console.warn('[nube] escucha',e.code||e.message));
+}
+{ const _r=render; render=function(){ const out=_r.apply(this,arguments); try{ if(C.user&&!C.loading) watchState(); }catch(e){} return out; }; }
 window.addEventListener('pagehide',()=>{ try{ flushCloud(); }catch(e){} });
+window.addEventListener('beforeunload',e=>{ if(!C.user) return; const pend=S.companies.some(c=>{ const st=c.cloud&&STORE.get(c); return st&&Object.entries(tenantParts(st)).some(([id,v])=>C.last[`${c.tid}/${id}`]!==J(v)); }); if(pend){ flushCloud(); e.preventDefault(); e.returnValue=''; } });
 
 /* ---------- Pantallas de ingreso conectadas ---------- */
 if(CLOUD.on&&fbAuth){
   const googleIn=async e=>{ const b=e&&e.currentTarget; if(b) b.classList.add('is-loading');
     try{ const p=new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({prompt:'select_account'}); await fbAuth.signInWithPopup(p); }
     catch(err){ if(b) b.classList.remove('is-loading'); toast(authErr(err)); } };
-  vLogin=(_v=>function(){ return _v().replace('¿No tenés cuenta? <a href="#/registro">Creala gratis</a>','¿Te invitaron a Brandazo? <a href="#/registro">Creá tu contraseña</a>'); })(vLogin);
+  
   bLogin=function(){
     bindEyes();
     $('[data-google]').onclick=googleIn;
@@ -355,7 +419,7 @@ if(CLOUD.on){ const _demoBtn=demoBtn; demoBtn=function(){ return S.company&&S.co
 if(CLOUD.on){
   const notYet=n=>{ modal(`${esc(n||'Redes sociales')}: todavía no disponible`,`<p>La conexión real con <b>${esc(n||'Instagram, Facebook, TikTok y LinkedIn')}</b> todavía no está hecha en Brandazo. Para no mostrarte cuentas ni números inventados, por ahora no se puede conectar.</p>
     <div class="alert alert-info" style="margin-top:12px">${ic('info')}<div>Conectar Instagram y Facebook de verdad requiere una app aprobada por Meta. Está en los próximos pasos de Brandazo.</div></div>
-    <p class="small muted" style="margin-top:12px">Lo que sí funciona hoy: las cotizaciones del sitio de Cafelito llegan solas al CRM.</p>`,`<button class="btn btn-primary" data-close>Entendido</button>`); };
+    <p class="small muted" style="margin-top:12px">Lo que sí funciona hoy: los formularios, pedidos y reservas de tu sitio web pueden entrar solos al CRM. Esa conexión la hacemos nosotros: escribinos.</p>`,`<button class="btn btn-primary" data-close>Entendido</button>`); };
   const realOnly=()=>{ $$('#conn,[data-conn],[data-reconn],[data-sync],[data-iconn]').forEach(b=>{ b.onclick=e=>{ e.preventDefault(); const i=b.dataset.iconn; notYet(i!=null?INTS[+i][0]:''); }; }); };
   ['redes','integraciones'].forEach(k=>{ const v=VIEWS[k]; if(!v) return; const _b=v.bind; v.bind=function(...a){ _b.apply(this,a); if(S.company&&S.company.cloud) realOnly(); }; });
   const _bcNube=bConfig;

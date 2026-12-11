@@ -42,6 +42,7 @@ async function sendPlanAlerts(deps) {
   const cfg = deps.resend || {}, configured = !!(cfg.apiKey && cfg.from), out = [];
   const tenants = deps.tenantIds || (await deps.db.collection('tenants').get()).docs.map(d => d.id);
   for (const tid of tenants) {
+    try {
     const T = `tenants/${tid}`;
     const [pSnap, cSnap] = await Promise.all([deps.db.doc(`${T}/state/m_editorialPlans`).get(), deps.db.doc(`${T}/state/m_contents`).get()]);
     if (!pSnap.exists || !cSnap.exists) continue;
@@ -53,7 +54,7 @@ async function sendPlanAlerts(deps) {
     const members = memSnap.docs.map(d => d.data()).filter(m => m.email);
     const who = name => members.find(m => norm(m.name) === norm(name) || norm(m.email) === norm(name));
     const send = async (key, to, subject, html, extra) => {
-      const ref = deps.db.doc(`${T}/planAlerts/${key}`);
+      const ref = deps.db.doc(`${T}/planAlerts/${String(key).replace(/\//g, "_").slice(0, 400)}`); // el id del plan lo escribe el navegador: nunca una «/»
       if ((await ref.get()).exists) { out.push({ tid, key, skipped: 'ya enviado' }); return; }
       if (!configured) { out.push({ tid, key, to: to.email, skipped: 'falta configurar el envío' }); return; }
       let id; try { id = (await sendMail(deps, cfg, { to: to.email, subject, html, idempotencyKey: `${tid}-${key}` })).id; }
@@ -95,6 +96,7 @@ async function sendPlanAlerts(deps) {
         await send(`done_${p.id}_v${p.version || 1}`, ap, `${by} ${makers.length > 1 ? 'terminaron' : 'terminó'} ${n === 1 ? 'el contenido' : `los ${n} contenidos`} de «${p.name}»`, html, { kind: 'terminado', planId: p.id });
       }
     }
+  } catch (e) { console.error('[planAlerts] empresa', tid, e && e.message); } // una empresa con datos rotos no frena a las demás
   }
   return out;
 }

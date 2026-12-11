@@ -20,14 +20,14 @@ const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T12:00:00Z'));
 const isEmail = s => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(s || '');
 const fail = (status, code, message, details) => ({ status, body: { error: { code, message, ...(details ? { details } : {}) } } });
-const fromOf = (mail, name) => { const m = String(mail.from || '').match(/<\s*([^>]+)\s*>/); return `${name} <${m ? m[1] : mail.from}>`; };
+const fromOf = (mail, name) => require('./automations').fromOf(mail, name);
 const randCode = prefix => { let s = ''; for (const b of require('node:crypto').randomBytes(4)) s += ALPHA[b % ALPHA.length]; return `${prefix}-${s}`; };
 const SITE = 'https://www.brandazo.com.ar';
 
 /* Contenido del mail, limpio. Devuelve {draft} o {details} con los errores para la pantalla. */
 function cleanDraft(d, today) {
   d = d && typeof d === 'object' ? d : {}; const g = d.gift && typeof d.gift === 'object' ? d.gift : {}, details = [];
-  const draft = { subject: str(d.subject, 200), body: str(d.body, 6000), fromName: str(d.fromName, 60).replace(/[<>"]/g, '') || 'Cafelito',
+  const draft = { subject: str(d.subject, 200), body: str(d.body, 6000), fromName: str(d.fromName, 60).replace(/[<>"]/g, ''),
     replyTo: str(d.replyTo, 200), campaign: str(d.campaign, 80),
     button: d.button && typeof d.button === 'object' && d.button.url ? { label: str(d.button.label, 40) || 'Ver más', url: str(d.button.url, 500) } : null,
     gift: g.on ? { on: true, pct: Math.trunc(+g.pct), expires: str(g.expires, 10), prefix: (str(g.prefix, 12).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'REGALO') } : { on: false } };
@@ -112,8 +112,10 @@ async function runMailings(deps) {
   const now = typeof deps.now() === 'number' ? deps.now() : deps.now().getTime(), out = [];
   const tenants = deps.tenantIds || (await deps.db.collection('tenants').get()).docs.map(d => d.id);
   for (const tid of tenants) {
+    try {
     const q = await deps.db.collection('tenants').doc(tid).collection('mailings').where('status', 'in', ['scheduled', 'sending']).get();
     for (const d of q.docs) if ((d.data().sendAtMs || 0) <= now) out.push({ tid, id: d.id, ...(await processMailing(deps, tid, d.ref)) });
+  } catch (e) { console.error('[mailings] empresa', tid, e && e.message); } // una empresa con datos rotos no frena a las demás
   }
   return out;
 }

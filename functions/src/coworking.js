@@ -227,12 +227,13 @@ async function site(deps, slug) { if (!/^[a-z0-9-]{2,40}$/.test(slug || '')) ret
 const originOk = (cfg, origin) => !!origin && (cfg.origins || []).some(o => o.startsWith('re:') ? new RegExp(o.slice(3)).test(origin) : o === origin);
 async function bump(deps, T, id, ttlMs) { const ref = T.collection('rateLimits').doc(id);
   return deps.db.runTransaction(async tx => { const s = await tx.get(ref); const n = (s.exists ? s.data().n : 0) + 1; tx.set(ref, { n, expireAt: deps.Timestamp.fromMillis(deps.nowMs + ttlMs) }); return n; }); }
+const MAX_AHEAD_DAYS = 120, PUBLIC_DAILY_MAX = 30; // reservas web: hasta 4 meses antes y como mucho 30 por día por sitio (publicSites/{sitio}.dailyMax lo cambia)
 async function handlePublicCoworking(req, deps, slug, what) {
   deps.nowMs = deps.now ? deps.now().getTime() : Date.now();
   const sc = await site(deps, slug); if (!sc || !sc.tenantId) return err(404, 'NOT_FOUND', 'Sitio inexistente.');
   const origin = req.get('origin') || '';
   if (!originOk(sc, origin)) return err(403, 'ORIGIN_NOT_ALLOWED', 'Solo se acepta desde la web autorizada.');
-  const T = deps.db.collection('tenants').doc(sc.tenantId), ip = String(req.get('x-forwarded-for') || req.ip || '').split(',')[0].trim().slice(0, 60) || 'sin-ip';
+  const T = deps.db.collection('tenants').doc(sc.tenantId), ip = String(req.get('x-forwarded-for') || req.ip || '').split(',').pop().trim().slice(0, 60) || 'sin-ip'; // el último lo agrega Google: el resto lo puede inventar quien llama
   const ipKey = ip.replace(/[^A-Za-z0-9]/g, '_'), hour = Math.floor(deps.nowMs / 3600e3);
   if (what === 'availability') {
     if (req.method !== 'GET') return err(405, 'METHOD_NOT_ALLOWED', 'Usá GET.');
@@ -251,9 +252,11 @@ async function handlePublicCoworking(req, deps, slug, what) {
     const v = await deps.fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ secret: deps.turnstile.secret, response: tok, remoteip: ip }).toString() }).then(r => r.json()).catch(() => ({}));
     if (!v.success) return err(403, 'BOT_CHECK_FAILED', 'No pasó la verificación anti-robots. Recargá la página y probá de nuevo.');
   }
-  const ph = String(((b || {}).contact || {}).phone || '').replace(/\D/g, '').slice(-10), date = String((b || {}).date || '').slice(0, 10);
-  if (ph && isDate(date)) { const q = await T.collection('cwReservations').where('date', '==', date).get();
-    if (q.docs.map(d => d.data()).filter(r => r.status === 'active' && String(r.phone || '').replace(/\D/g, '').slice(-10) === ph).length >= 2)
+  const ph = String(((b || {}).contact || {}).phone || '').replace(/\D/g, '').slice(-10), em = String(((b || {}).contact || {}).email || '').trim().toLowerCase().slice(0, 200), date = String((b || {}).date || '').slice(0, 10);
+  if (isDate(date) && Date.parse(date + 'T00:00:00-03:00') > deps.nowMs + MAX_AHEAD_DAYS * 864e5) return err(422, 'VALIDATION_FAILED', `Se puede reservar hasta ${MAX_AHEAD_DAYS} días antes. Para más adelante, escribinos por WhatsApp.`);
+  if (await bump(deps, T, `pub_rs_dia_${Math.floor((deps.nowMs - 3 * 3600e3) / 864e5)}`, 2 * 864e5) > (sc.dailyMax || PUBLIC_DAILY_MAX)) return { ...err(429, 'RATE_LIMITED', 'Hoy ya entraron muchas reservas desde la web. Escribinos por WhatsApp y te la tomamos.'), headers: { 'Retry-After': '3600' } };
+  if ((ph || em) && isDate(date)) { const q = await T.collection('cwReservations').where('date', '==', date).get();
+    if (q.docs.map(d => d.data()).filter(r => r.status === 'active' && ((ph && String(r.phone || '').replace(/\D/g, '').slice(-10) === ph) || (em && String(r.email || '').toLowerCase() === em))).length >= 2)
       return err(429, 'TOO_MANY_FOR_PHONE', 'Ya tenés 2 reservas para ese día. Para más, escribinos por WhatsApp.'); }
   const { clean } = { clean: { ...b } }; delete clean.turnstileToken; delete clean.website;
   const [r] = await reserveFromWeb(deps, T, clean, req.get('idempotency-key'), sha256(Buffer.from(JSON.stringify(clean))));

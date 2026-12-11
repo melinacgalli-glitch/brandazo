@@ -21,17 +21,17 @@ function oppCampaign(o){
   return m.campaigns.find(c=>(c.utm||'').toLowerCase()===u)||null;
 }
 const oppAmount=o=>(o.won&&o.won.amountMinor)||(o.proposal&&o.proposal.amountMinor)||(o.estimate&&o.estimate.brandazoSubtotalMinor)||0;
-function ensureEV(route){ if(!(S.company&&S.company.cloud&&typeof EV==='object'&&typeof evListen==='function')) return false; if(EV.loaded) return true;
-  evListen(); const t=setInterval(()=>{ if(EV.loaded){ clearInterval(t); if(route.test(location.hash)&&!$('#layer').children.length) render(); } },700); setTimeout(()=>clearInterval(t),15000); return false; }
+function ensureEV(route){ if(!(S.company&&S.company.cloud&&typeof EV==='object'&&typeof evListen==='function')) return false; if(EV.loaded&&EV.tid===S.company.tid) return true;
+  evListen(); const t=setInterval(()=>{ if(EV.loaded&&EV.tid===S.company.tid){ clearInterval(t); if(route.test(location.hash)&&!$('#layer').children.length) render(); } },700); setTimeout(()=>clearInterval(t),15000); return false; }
 
 /* ---------- Campaña: código, armador de links y resultados en ventas ---------- */
 const CAMP_SRC=[['instagram','Instagram','paid_social'],['facebook','Facebook','paid_social'],['google','Google Ads','cpc'],['tiktok','TikTok','paid_social'],['email','Mail','email'],['whatsapp','WhatsApp','messaging'],['organico','Publicación orgánica','social']];
 function campSales(c){
   const cloud=S.company&&S.company.cloud;
   const head=`<section class="card" style="margin-top:16px" id="campsales"><div class="card-head"><h3>Ventas que trajo esta campaña</h3><span class="small muted">Código: <b class="mono">${esc(campCode(c))}</b></span></div>`;
-  const web=((M().kits||{}).__marca||{info:{}}).info.web||'www.cafelito.com.ar';
+  const web=((M().kits||{}).__marca||{info:{}}).info.web||'';
   const builder=`<div class="camp-link"><p class="small muted" style="margin-bottom:8px">Usá este link en los anuncios y publicaciones de la campaña. Cuando alguien cotiza después de entrar por él, la cotización queda vinculada sola.</p>
-   <div class="form-grid"><div class="field"><label for="clurl">Página de destino</label><input class="input" id="clurl" value="${esc(/^https?:/.test(web)?web:'https://'+web)}"></div>
+   <div class="form-grid"><div class="field"><label for="clurl">Página de destino</label><input class="input" id="clurl" value="${esc(!web?'':/^https?:/.test(web)?web:'https://'+web)}" placeholder="https://www.tusitio.com"></div>
    <div class="field"><label for="clsrc">Dónde lo vas a usar</label><select class="select" id="clsrc">${CAMP_SRC.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div></div>
    <div class="field"><label for="clout">Link para copiar</label><div style="display:flex;gap:8px"><input class="input mono" id="clout" readonly><button type="button" class="btn" id="clcopy">${ic('copy')} Copiar</button></div></div></div>`;
   if(!cloud) return head+builder+`<p class="small muted">Las cotizaciones vinculadas se ven en la versión en la nube.</p></section>`;
@@ -51,7 +51,7 @@ function campSales(c){
   campDetail=function(c){ const h=_cd(c); return h+campSales(c); };
   const _bc=bCampanas;
   bCampanas=function(id){ _bc(id); const out=$('#clout'); if(!out) return; const c=M().campaigns.find(x=>x.id===id); if(!c) return;
-    const upd=()=>{ let base=$('#clurl').value.trim()||'https://www.cafelito.com.ar'; if(!/^https?:\/\//i.test(base)) base='https://'+base;
+    const upd=()=>{ let base=$('#clurl').value.trim(); if(!base){ out.value='Escribí la página de destino (la dirección de tu web)'; return; } if(!/^https?:\/\//i.test(base)) base='https://'+base;
       const src=CAMP_SRC.find(x=>x[0]===$('#clsrc').value)||CAMP_SRC[0];
       try{ const u=new URL(base); u.searchParams.set('utm_source',src[0]); u.searchParams.set('utm_medium',src[2]); u.searchParams.set('utm_campaign',campCode(c)); out.value=u.toString(); }catch(e){ out.value='Revisá la página de destino'; } };
     $('#clurl').oninput=upd; $('#clsrc').onchange=upd; upd();

@@ -187,3 +187,10 @@ _Última actualización: 2026-12-11_
 - **Cambio de plan:** mientras no haya cobro online, «Pedir otro plan» abre un mail a la administradora y el plan se cambia con `scripts/plan-empresa.js`.
 - **Empresas existentes:** Cafelito, Cafelito (pruebas) y Mel Galli pasan a Pro sin costo (`cortesia`) antes de publicar.
 - La misma tabla de límites está en `functions/src/plans.js` y `public/js/33-limites.js`; una prueba (`functions/test/planes.test.js`) verifica que sean iguales.
+
+## 2026-12-11 · CRM a medida: respuestas de Melina a la propuesta del Product Owner
+1. **Plan Gratis:** solo Contactos (sin tipos de venta). Ventas desde Emprendé (coincide con los límites de la etapa 2 de Planes).
+2. **Formas de cierre fijas** (presupuesto con etapas, venta directa, servicio de pago único, suscripción, inscripción con cupo, reserva con horario); cada empresa configura dentro de ellas.
+3. **Sin una solapa por tipo:** todo dentro de «Ventas», con filtro por tipo de venta.
+4. **Reservas de salas:** sin precio y sin sumar en Ventas; es algo propio de Cafelito (se mantiene como está, no se generaliza).
+5. **Plantillas por rubro:** las más comunes; se saca «coworking». Propuesta: Gastronomía, Servicios profesionales/consultoría, Comercio y tienda online, Educación y cursos, Salud y bienestar (turnos) y una genérica. (A confirmar con Melina al empezar la etapa 1 del CRM.)

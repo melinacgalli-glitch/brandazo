@@ -6,9 +6,9 @@
    - El editor visual de flujos del prototipo no se muestra en la nube: no envía nada de verdad.
    ===================================================================== */
 const AU={ tid:null, unsubs:[], cfg:null, sends:[], coupons:[], loaded:0 };
-const AU_DEF={ enabled:false, unit:'Cafelito Cakes', fromName:'Cafelito', replyTo:'', sendHour:10, pct:10, validDays:30, prefix:'GRACIAS',
-  subject:'¡Cafelito tiene un regalo especial para vos! 🎁',
-  body:'¡Hola, {{nombre}}!\n\nGracias por elegir **Cafelito Cakes** para ser parte de tu celebración. Esperamos que hayas disfrutado tu torta tanto como nosotros disfrutamos preparándola.\n\nNos encanta acompañarte en esos momentos especiales. Cada torta que hacemos tiene mucho de lo que nos apasiona: sabores únicos, dedicación y amor por los detalles.\n\nY como queremos volver a verte, tenemos un regalo para vos: **¡un 10% de descuento!** Podés usarlo en tu próximo pedido de tortas o para disfrutar de lo que más te guste en **Cafelito Coffee House**.\n\n{{regalo}}\n\n**P. D.: ¿Qué te pareció tu torta?** Nos encantaría conocer tu opinión. ¡Podés responder directamente a este mail!\n\nUn abrazo,\n**El equipo de Cafelito**' };
+const AU_DEF={ enabled:false, unit:'', fromName:'', replyTo:'', sendHour:10, pct:10, validDays:30, prefix:'GRACIAS',
+  subject:'¡Tenemos un regalo especial para vos! 🎁',
+  body:'¡Hola, {{nombre}}!\n\nGracias por tu primera compra. Esperamos que la hayas disfrutado.\n\nComo queremos volver a verte, tenemos un regalo para vos: **¡un 10% de descuento!** para tu próxima compra.\n\n{{regalo}}\n\n**P. D.: ¿Qué te pareció?** Nos encantaría conocer tu opinión: podés responder directamente a este mail.\n\nUn abrazo,\n**El equipo**' };
 const auCloud=()=>!!(S.company&&S.company.cloud&&typeof fbDb!=='undefined'&&fbDb);
 function auListen(){
   if(!auCloud()) return; const c=S.company; if(AU.tid===c.tid&&AU.unsubs.length) return;
@@ -19,7 +19,7 @@ function auListen(){
   AU.unsubs.push(fbDb.collection(`tenants/${c.tid}/coupons`).onSnapshot(s=>{ AU.coupons=s.docs.map(d=>({id:d.id,...d.data()})); AU.loaded|=4; ref()(); },()=>{ AU.loaded|=4; ref()(); }));
   C.unsub.push(()=>{ AU.unsubs.forEach(f=>f()); AU.unsubs=[]; AU.tid=null; });
 }
-const auCfg=()=>({...AU_DEF,...(AU.cfg||{})});
+const auCfg=()=>{ const t=S.brands.find(b=>typeof unitSells==='function'&&unitSells(b.name)==='tienda'); return {...AU_DEF,unit:t?t.name:'',fromName:S.company?S.company.name:'',...(AU.cfg||{})}; };
 const auToday=()=>shToday();
 const auDate=iso=>{ if(!iso) return '—'; const [y,m,d]=iso.split('-'); return `${+d}/${+m}/${y}`; };
 async function auPost(body){ const r=await fetch(MAN_API,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await C.user.getIdToken()},body:JSON.stringify({tenantId:S.company.tid,...body})}); return {ok:r.ok,j:await r.json().catch(()=>({}))}; }

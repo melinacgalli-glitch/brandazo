@@ -48,7 +48,7 @@ function vnRange(){ const d=new Date(), y=d.getFullYear(), m=d.getMonth();
 function vnFilter(ops){ const r=vnRange(), q=VN.q.toLowerCase();
   const sg=vnSegSet();
   return ops.filter(o=>(!sg||sg.has(o.contactId))&&(!VN.unit||o.unit===VN.unit)&&(!VN.st||o.st===VN.st)&&(!VN.kind||o.kind===VN.kind)&&(!r||(o.date>=r[0].getTime()&&o.date<r[1].getTime()))&&(!q||`${o.cli} ${o.prod} ${o.unit}`.toLowerCase().includes(q))); }
-const vnShort=u=>String(u||'').replace(/^Cafelito /,'')||'—';
+const vnShort=u=>{ const s=String(u||''), mb=String((M().mainBrand&&M().mainBrand.name)||'').trim(); return (mb&&s.startsWith(mb+' ')?s.slice(mb.length+1):s)||'—'; };
 function vnTotals(ops){ const one=l=>{ const g=l.filter(o=>o.st==='g'&&!o.recur&&o.kind!=='sus');
     return { cob:l.reduce((a,o)=>a+o.paid,0), vend:g.reduce((a,o)=>a+o.amt,0), juego:l.filter(o=>o.st==='n'||o.st==='c').reduce((a,o)=>a+o.amt,0), mens:l.filter(o=>o.recur).reduce((a,o)=>a+o.amt,0) }; };
   return { ...one(ops.filter(o=>o.cur!=='USD')), usd:one(ops.filter(o=>o.cur==='USD')) }; }

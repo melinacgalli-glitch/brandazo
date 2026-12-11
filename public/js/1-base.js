@@ -440,10 +440,10 @@ function vInicio(){
   const steps=[
    ['Crear tu empresa',!!S.company,null],['Crear tu primera marca',S.brands.length>0,()=>brandModal()],
    ['Invitar a tu equipo',S.members.length>1,()=>inviteModal()],['Configurar roles y permisos',!!S.rolesReviewed,()=>go('#/app/config/roles')],
-   ['Conectar una integración',Object.values(S.integrations).some(Boolean),()=>go('#/app/config/integraciones')],['Elegir tus preferencias',!!S.prefsSaved,()=>go('#/app/config/preferencias')]];
+   ['Cargar tus primeros contactos',typeof X==='function'&&X().contacts.length>0,()=>go('#/app/crm')],['Elegir tus preferencias',!!S.prefsSaved,()=>go('#/app/config/preferencias')]];
   const done=steps.filter(s=>s[1]).length, pct=Math.round(done/steps.length*100), first=(S.user.name||'').split(' ')[0];
   const hour=new Date().getHours(), greet=hour<13?'Buen día':hour<20?'Buenas tardes':'Buenas noches';
-  const mods=[['CRM','users','Contactos, leads y pipeline'],['Automatizaciones','zap','Flujos sin código'],['Comunicaciones','message','Email, WhatsApp e inbox'],['Métricas','chart','Indicadores y reportes']];
+  const mods=[['CRM','users','Contactos, ventas y seguimiento','Activo','badge-ok'],['Automatizaciones','zap','Mail de primera compra','Activo','badge-ok'],['Comunicaciones','message','Envíos de mail a segmentos · WhatsApp: próximamente','En parte',''],['Métricas','chart','Ventas reales en CRM → Resumen · redes: próximamente','En parte','']];
   const M=D().m, pub=M.contents.filter(c=>c.status==='Publicado').length, prog=M.contents.filter(c=>c.status==='Programado').length, act=M.campaigns.filter(c=>c.status==='Activa').length, acc=M.accounts.filter(a=>a.status==='Conectada').length;
   const kp=[['Leads del mes','users',(typeof X==='function'&&X().contacts.length)?'Ver en el CRM':'Se activa con el CRM',(typeof X==='function'&&X().contacts.length)?X().contacts.filter(c=>c.type==='Lead').length:null],['Contenidos publicados','calendar',M.contents.length?`${prog} programados`:'Planificá en Contenidos',M.contents.length?pub:null],['Campañas activas','megaphone',M.campaigns.length?`${M.campaigns.length} en total`:'Creá tu primera campaña',M.campaigns.length?act:null],['Cuentas sociales','heart',acc?'Sincronizadas':'Conectá Instagram o Facebook',acc||null]];
   return `<div class="page-head"><div><p class="muted small">${new Date().toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'})}</p><h1>${greet}, ${esc(first)}</h1></div>
@@ -454,12 +454,12 @@ function vInicio(){
     <div class="checklist">${steps.map((s,i)=>`<div class="ck ${s[1]?'done':''}"><span class="st">${s[1]?ic('check'):''}</span><span class="ck-t">${s[0]}</span>${s[1]?'':`<button class="btn btn-sm" data-step="${i}">Empezar</button>`}</div>`).join('')}</div></section>`
    :`<section class="card span-8"><div class="alert alert-ok">${ic('check')}<div><b>Tu espacio está configurado.</b> Ya podés aprovechar los módulos a medida que se activen.</div></div></section>`}
    <section class="card span-4" aria-labelledby="qh"><h3 id="qh" style="margin-bottom:16px">Accesos rápidos</h3><div class="quick" style="grid-template-columns:1fr">
-    <button data-q="inv">${ic('users')} Invitar a una persona</button><button data-q="brand">${ic('tag')} Crear una marca</button><button data-q="int">${ic('plug')} Conectar una integración</button><button data-q="cmd"><span class="slash">/</span> Abrir la barra de comandos</button></div></section>
+    <button data-q="inv">${ic('users')} Invitar a una persona</button><button data-q="brand">${ic('tag')} Crear una marca</button><button data-q="int">${ic('users')} Ir al CRM</button><button data-q="cmd"><span class="slash">/</span> Abrir la barra de comandos</button></div></section>
    <section class="span-12" aria-labelledby="kh"><div class="card-head" style="margin:8px 0 12px"><h3 id="kh">Indicadores</h3><span class="small muted">Se completan con tus datos a medida que usás cada módulo</span></div>
     <div class="kpis">${kp.map(([l,i,h,v])=>`<div class="kpi" ${v!=null?'style="border-style:solid;background:var(--surface-raised)"':''}><span class="k-l">${l}</span><span class="k-v" ${v!=null?'style="color:var(--ink)"':''}>${v!=null?v:'—'}</span><span class="small muted" style="display:flex;gap:6px;align-items:center;margin-top:auto">${ic(i)} ${h}</span></div>`).join('')}</div></section>
    <section class="card span-4" aria-labelledby="mh"><div class="card-head"><h3 id="mh">Estado de los módulos</h3></div><div class="mods">
     ${[['settings','Configuración','Empresa, equipo y permisos','config/empresa'],['target','Estrategia','Objetivos, OKR y buyer personas','estrategia'],['calendar','Contenidos','Calendario editorial','contenidos'],['megaphone','Campañas','Orgánicas y pagas','campanas'],['heart','Redes sociales','Cuentas y métricas','redes'],['tag','Marca','Identidad y recursos','marca']].map(([i,t,d,h])=>`<a class="mod" href="#/app/${h}" style="color:inherit;text-decoration:none">${ic(i)}<div class="grow"><b>${t}</b><div class="small muted">${d}</div></div><span class="badge badge-ok">Disponible</span></a>`).join('')}
-    ${mods.map(([t,i,d])=>`<div class="mod">${ic(i)}<div class="grow"><b>${t}</b><div class="small muted">${d}</div></div><span class="badge">Próximamente</span></div>`).join('')}</div></section>
+    ${mods.map(([t,i,d,st,cl])=>`<div class="mod">${ic(i)}<div class="grow"><b>${t}</b><div class="small muted">${d}</div></div><span class="badge ${cl}">${st}</span></div>`).join('')}</div></section>
    <section class="card span-4" aria-labelledby="th"><div class="card-head"><h3 id="th">Tareas pendientes</h3></div>
     <div class="empty"><div class="eico">${ic('check')}</div><b>No tenés tareas</b><p class="small muted">Cuando te asignen un seguimiento, una aprobación o una llamada, aparece acá.</p></div></section>
    <section class="card span-4" aria-labelledby="ah"><div class="card-head"><h3 id="ah">Actividad reciente</h3></div>
@@ -470,7 +470,7 @@ function bInicio(){
   const acts={0:null,1:()=>brandModal(),2:()=>inviteModal(),3:()=>{S.rolesReviewed=true;go('#/app/config/roles')},4:()=>go('#/app/config/integraciones'),5:()=>go('#/app/config/preferencias')};
   $$('[data-step]').forEach(b=>b.onclick=()=>acts[b.dataset.step]?.());
   $('#qinv').onclick=()=>inviteModal();
-  $$('[data-q]').forEach(b=>b.onclick=()=>({inv:inviteModal,brand:brandModal,int:()=>go('#/app/config/integraciones'),cmd:cmdPalette}[b.dataset.q])());
+  $$('[data-q]').forEach(b=>b.onclick=()=>({inv:inviteModal,brand:brandModal,int:()=>go('#/app/crm'),cmd:cmdPalette}[b.dataset.q])());
 }
 
 /* ===================== Próximamente ===================== */
@@ -566,7 +566,7 @@ function wsModal(i){ const edit=i!=null;
     if(edit) S.workspaces[i].name=v; else { S.workspaces.push({name:v}); logAct(`Creaste el workspace ${v}`); } closeLayer(); render(); toast(edit?'Workspace renombrado':`Workspace ${v} creado`); };
 }
 function brandModal(i){ const edit=i!=null; const b=edit?S.brands[i]:{name:'',color:COLORS[2]}; let color=b.color;
-  modal(edit?'Editar unidad de negocio':'Nueva unidad de negocio',`${F('bnm','Nombre de la unidad',`value="${esc(b.name)}" placeholder="Ej.: Cafelito Cakes"`)}<div class="field"><span class="label">Color</span><div class="swatches">${COLORS.map(c=>`<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-pressed="${c===color}" aria-label="Color ${c}"></button>`).join('')}</div></div><div class="field"><span class="label">Logo (opcional)</span><div class="upload">${ic('upload')} Subir logo</div></div>`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="ok">${edit?'Guardar':'Crear marca'}</button>`);
+  modal(edit?'Editar unidad de negocio':'Nueva unidad de negocio',`${F('bnm','Nombre de la unidad',`value="${esc(b.name)}" placeholder="Ej.: Pastelería"`)}<div class="field"><span class="label">Color</span><div class="swatches">${COLORS.map(c=>`<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-pressed="${c===color}" aria-label="Color ${c}"></button>`).join('')}</div></div><div class="field"><span class="label">Logo (opcional)</span><div class="upload">${ic('upload')} Subir logo</div></div>`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="ok">${edit?'Guardar':'Crear marca'}</button>`);
   $$('#layer [data-c]').forEach(s=>s.onclick=()=>{$$('#layer [data-c]').forEach(x=>x.setAttribute('aria-pressed','false'));s.setAttribute('aria-pressed','true');color=s.dataset.c});
   $('#ok').onclick=()=>{ const v=$('#bnm').value.trim(); if(!fieldErr($('#bnm'),!v?'Ingresá el nombre de la marca':''))return;
     if(edit){S.brands[i]={name:v,color}} else {S.brands.push({name:v,color}); S.brand=S.brands.length-1; logAct(`Creaste la marca ${v}`);} closeLayer(); render(); toast(edit?'Marca actualizada':`Marca ${v} creada`); };

@@ -48,27 +48,27 @@ const lcCampSel=(id,unit)=>`<div class="field"><label for="${id}">Campaña (opci
 const lcUnitSel=(id,units)=>units.length>1?`<div class="field"><label for="${id}">Unidad</label><select class="select" id="${id}">${units.map(u=>`<option>${esc(u)}</option>`).join('')}</select></div>`:'';
 
 /* ---------- Catálogo: planes y cursos ---------- */
-function planForm(i){ const m=catalog(), edit=i!=null, p=edit?m.plans[i]:{name:'',priceMinor:null,brand:''}; const units=[...new Set([...lcBrand('suscripcion','Cafelito Work'),...S.brands.map(x=>x.name)])];
+function planForm(i){ const m=catalog(), edit=i!=null, p=edit?m.plans[i]:{name:'',priceMinor:null,brand:''}; const units=[...new Set([...lcBrand('suscripcion',''),...S.brands.map(x=>x.name)])];
   modal(edit?'Editar plan':'Nuevo plan',`${lcUnitSel('plu',units)}${F('pln2','Nombre del plan',`value="${esc(p.name)}" placeholder="Ej.: Full time" maxlength="80"`)}${lcMoneyField('plp','Precio mensual (lo que se cobra)',p.priceMinor,'Las suscripciones ya hechas conservan su precio.')}`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="plok2">${edit?'Guardar':'Agregar plan'}</button>`);
   if(edit&&$('#plu')) $('#plu').value=p.brand;
   $('#plok2').onclick=()=>{ const n=$('#pln2'), v=n.value.trim(), pr=evParseMoney($('#plp').value);
     if(![fieldErr(n,!v?'Escribí el nombre':m.plans.some((x,j)=>j!==i&&x.name.toLowerCase()===v.toLowerCase())?'Ya hay un plan con ese nombre':''),fieldErr($('#plp'),!pr?'Escribí el precio (ej.: 85.000)':'')].every(Boolean)) return;
-    const o={id:edit?p.id:uid(),name:v,priceMinor:pr,brand:$('#plu')?$('#plu').value:(units[0]||'Cafelito Work'),active:true}; if(edit) m.plans[i]=o; else m.plans.push(o);
+    const o={id:edit?p.id:uid(),name:v,priceMinor:pr,brand:$('#plu')?$('#plu').value:(units[0]||''),active:true}; if(edit) m.plans[i]=o; else m.plans.push(o);
     layerDirty=false; closeLayer(); render(); toast(edit?'Plan guardado':`Plan «${v}» agregado`); };
 }
-function courseForm(i){ const m=catalog(), edit=i!=null, c=edit?m.courses[i]:{name:'',start:'',end:'',priceMinor:null,seats:null}; const units=[...new Set([...lcBrand('inscripcion','Cafelito Academy'),...S.brands.map(x=>x.name)])];
+function courseForm(i){ const m=catalog(), edit=i!=null, c=edit?m.courses[i]:{name:'',start:'',end:'',priceMinor:null,seats:null}; const units=[...new Set([...lcBrand('inscripcion',''),...S.brands.map(x=>x.name)])];
   modal(edit?'Editar curso':'Nuevo curso',`${lcUnitSel('cou',units)}${F('con','Nombre del curso',`value="${esc(c.name)}" placeholder="Ej.: Barista inicial" maxlength="120"`)}
    <div class="form-grid">${F('cos','Empieza',`type="date" value="${c.start||''}"`)}${F('coe','Termina',`type="date" value="${c.end||''}"`)}</div>
    <div class="form-grid">${lcMoneyField('cop','Precio (pago único)',c.priceMinor,'')}${F('coq','Cupo (opcional)',`type="number" min="1" max="1000" value="${c.seats||''}"`)}</div>`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="cook">${edit?'Guardar':'Agregar curso'}</button>`);
   if(edit&&$('#cou')) $('#cou').value=c.brand;
   $('#cook').onclick=()=>{ const n=$('#con'), v=n.value.trim(), s=$('#cos').value, e=$('#coe').value, pr=evParseMoney($('#cop').value);
     const ok=[fieldErr(n,!v?'Escribí el nombre':''),fieldErr($('#cos'),!s?'Elegí cuándo empieza':''),fieldErr($('#coe'),!e?'Elegí cuándo termina':e<s?'Termina antes de empezar':''),fieldErr($('#cop'),!pr?'Escribí el precio':'')].every(Boolean); if(!ok) return;
-    const o={id:edit?c.id:uid(),name:v,start:s,end:e,priceMinor:pr,seats:+$('#coq').value||null,brand:$('#cou')?$('#cou').value:(units[0]||'Cafelito Academy')}; if(edit) m.courses[i]=o; else m.courses.push(o);
+    const o={id:edit?c.id:uid(),name:v,start:s,end:e,priceMinor:pr,seats:+$('#coq').value||null,brand:$('#cou')?$('#cou').value:(units[0]||'')}; if(edit) m.courses[i]=o; else m.courses.push(o);
     layerDirty=false; closeLayer(); render(); toast(edit?'Curso guardado':`Curso «${v}» agregado`); };
 }
 
 /* ---------- Nueva suscripción / inscripción ---------- */
-function subForm(pre={},planId){ const m=catalog(); if(!m.plans.length){ toast('Primero cargá los planes de Cafelito Work'); return planForm(); }
+function subForm(pre={},planId){ const m=catalog(); if(!m.plans.length){ toast('Primero cargá los planes de suscripción'); return planForm(); }
   const units=[...new Set(m.plans.map(p=>p.brand))];
   modal('Nueva suscripción',`${lcContactFields()}
    <div class="form-grid"><div class="field"><label for="sbpl">Plan</label><select class="select" id="sbpl">${m.plans.map(p=>`<option value="${p.id}" ${p.id===planId?'selected':''}>${esc(p.name)} · ${evMoney(p.priceMinor)}/mes${units.length>1?' · '+esc(p.brand):''}</option>`).join('')}</select></div>${lcMoneyField('sbpr','Precio mensual que paga','', 'Cambialo si tiene descuento.')}</div>
@@ -84,7 +84,7 @@ function subForm(pre={},planId){ const m=catalog(); if(!m.plans.length){ toast('
       layerDirty=false; closeLayer(); render(); toast(`Suscripción cargada${j.match==='existing'?' · cliente '+j.existingName:''}`);
     }catch(_){ b.classList.remove('is-loading'); b.disabled=false; toast('Sin conexión: no se guardó. Probá de nuevo.'); } };
 }
-function enrForm(pre={},courseId){ const m=catalog(); if(!m.courses.length){ toast('Primero cargá los cursos de Cafelito Academy'); return courseForm(); }
+function enrForm(pre={},courseId){ const m=catalog(); if(!m.courses.length){ toast('Primero cargá los cursos'); return courseForm(); }
   const list=[...m.courses].sort((a,b)=>String(b.start).localeCompare(String(a.start)));
   modal('Nueva inscripción',`${lcContactFields()}
    <div class="field"><label for="enco">Curso</label><select class="select" id="enco">${list.map(c=>`<option value="${c.id}" ${c.id===courseId?'selected':''}>${esc(c.name)} · ${evDate(c.start)} al ${evDate(c.end)}</option>`).join('')}</select><span class="hint small" id="enseat"></span></div>
@@ -173,7 +173,7 @@ function vCursos(){
   /* «Registrar venta»: suma suscripción e inscripción a las opciones */
   new MutationObserver(()=>{ const box=$('#layer [data-rs="tienda"]'); if(!box||$('#layer [data-rs="suscripcion"]')) return;
     const note=box.parentElement.nextElementSibling; if(note&&/próximamente/.test(note.textContent)) note.textContent='';
-    box.insertAdjacentHTML('afterend',`<button type="button" class="btn" data-rs="suscripcion">${ic('refresh')} Suscripción (Cafelito Work)</button><button type="button" class="btn" data-rs="inscripcion">${ic('book')} Inscripción a un curso (Cafelito Academy)</button>`);
+    box.insertAdjacentHTML('afterend',`<button type="button" class="btn" data-rs="suscripcion">${ic('refresh')} Suscripción mensual</button><button type="button" class="btn" data-rs="inscripcion">${ic('book')} Inscripción a un curso</button>`);
     const who=$('#layer .modal p.small'); const pre=window.__lcPre||{};
     $$('#layer [data-rs="suscripcion"],#layer [data-rs="inscripcion"]').forEach(b=>b.onclick=()=>{ const k=b.dataset.rs; closeLayer(); if(k==='suscripcion') subForm(pre); else enrForm(pre); });
   }).observe(document.getElementById('layer'),{childList:true,subtree:true});

@@ -25,15 +25,15 @@ function evListen(){
   EV.unsub=fbDb.collection(`tenants/${c.tid}/opportunities`).where('pipeline','==','cafelito-eventos').onSnapshot(snap=>{
     EV.ops=snap.docs.map(d=>({id:d.id,...d.data()})); EV.loaded=true; EV.err='';
     const miss=[...new Set(EV.ops.map(o=>o.contactId).filter(id=>id&&!EV.contacts[id]))];
-    Promise.all(miss.map(id=>fbDb.doc(`tenants/${c.tid}/contacts/${id}`).get().then(s=>{ if(s.exists) EV.contacts[id]={id,...s.data()}; }).catch(()=>{}))).then(()=>evRefresh());
+    Promise.all(miss.map(id=>fbDb.doc(`tenants/${c.tid}/contacts/${id}`).get().then(s=>{ if(s.exists&&EV.tid===c.tid) EV.contacts[id]={id,...s.data()}; }).catch(()=>{}))).then(()=>evRefresh());
     evRefresh();
   },e=>{ EV.loaded=true; EV.err=e.code==='permission-denied'?'No tenés permiso para ver las cotizaciones de esta empresa.':'No se pudo conectar con la nube.'; evRefresh(); });
   (EV.more||[]).forEach(f=>f()); EV.tasks=[]; EV.contactsLoaded=false; EV.tasksLoaded=false;
-  EV.more=[ fbDb.collection(`tenants/${c.tid}/contacts`).onSnapshot(sn=>{ sn.forEach(d=>EV.contacts[d.id]={id:d.id,...d.data()}); EV.contactsLoaded=true; evRefresh(); },()=>{ EV.contactsLoaded=true; evRefresh(); }),
-    fbDb.collection(`tenants/${c.tid}/tasks`).onSnapshot(sn=>{ EV.tasks=sn.docs.map(d=>({id:d.id,...d.data()})); EV.tasksLoaded=true; evRefresh(); },()=>{ EV.tasksLoaded=true; evRefresh(); }) ];
+  EV.more=[ fbDb.collection(`tenants/${c.tid}/contacts`).onSnapshot(sn=>{ if(EV.tid!==c.tid) return; const all={}; sn.forEach(d=>all[d.id]={id:d.id,...d.data()}); EV.contacts=all; EV.contactsLoaded=true; evRefresh(); },()=>{ EV.contactsLoaded=true; evRefresh(); }),
+    fbDb.collection(`tenants/${c.tid}/tasks`).onSnapshot(sn=>{ if(EV.tid!==c.tid) return; EV.tasks=sn.docs.map(d=>({id:d.id,...d.data()})); EV.tasksLoaded=true; evRefresh(); },()=>{ EV.tasksLoaded=true; evRefresh(); }) ];
   C.unsub.push(()=>{ (EV.more||[]).forEach(f=>f()); EV.more=[]; });
   C.unsub.push(()=>{ if(EV.unsub){ EV.unsub(); EV.unsub=null; EV.tid=null; } });
-  fbDb.doc(`tenants/${c.tid}/settings/cafelito-eventos`).get().then(s=>{ EV.settings=s.exists?s.data():{}; evRefresh(); }).catch(()=>{ EV.settings={}; });
+  fbDb.doc(`tenants/${c.tid}/settings/cafelito-eventos`).get().then(s=>{ if(EV.tid!==c.tid) return; EV.settings=s.exists?s.data():{}; evRefresh(); }).catch(()=>{ if(EV.tid===c.tid) EV.settings={}; });
 }
 function evRefresh(){
   if(!/^#\/app\/crm(\/(eventos|contactos|actividades))?\/?(\?.*)?$/.test(location.hash)) return;
@@ -91,7 +91,7 @@ function evFicha(id){
   const o=EV.ops.find(z=>z.id===id); if(!o) return;
   const ct=EV.contacts[o.contactId]||{}, ev=o.event||{}, sel=o.selection||{}, es=o.estimate||{}, src=o.source||{}, at=o.attribution||{};
   const digits=(ct.phoneE164||'').replace(/\D/g,'');
-  const wa=digits?`https://wa.me/${digits}?text=${encodeURIComponent(`Hola ${(ct.name||'').split(' ')[0]}, te escribo de ${o.brand||'Cafelito'} por tu pedido de presupuesto para el ${evDate(ev.date)}.`)}`:'';
+  const wa=digits?`https://wa.me/${digits}?text=${encodeURIComponent(`Hola ${(ct.name||'').split(' ')[0]}, te escribo de ${o.brand||S.company.name} por tu pedido de presupuesto para el ${evDate(ev.date)}.`)}`:'';
   const members=S.members.filter(m=>m.status==='Activo').map(m=>m.name||m.email);
   const owners=[...new Set([...members,o.owner].filter(Boolean))];
   const fu=evTs(o.nextFollowUpAt), fuIso=fu?new Date(fu.getTime()-fu.getTimezoneOffset()*6e4).toISOString().slice(0,10):'';
@@ -127,7 +127,7 @@ function evFicha(id){
 /* ---------- Configuración del tablero (Dueño / Admin) ---------- */
 function evConfig(){
   const st=EV.settings||{}, names=S.members.filter(m=>m.status==='Activo').map(m=>m.name||m.email), brands=S.brands.map(b=>b.name);
-  const bopts=[...new Set([st.brand,...brands,'Cafelito Ambulante'].filter(Boolean))];
+  const bopts=[...new Set([st.brand,...brands].filter(Boolean))];
   modal('Configurar oportunidades',`<div class="field"><label for="evb">Marca de las cotizaciones</label><select class="select" id="evb">${bopts.map(b=>`<option ${b===st.brand?'selected':''}>${esc(b)}</option>`).join('')}</select><span class="hint small muted">Con esta marca se guardan los contactos y oportunidades nuevos.</span></div>
    <div class="field"><label for="evdo">Responsable por defecto</label><select class="select" id="evdo"><option value="">Sin asignar</option>${names.map(n=>`<option ${n===st.defaultOwner?'selected':''}>${esc(n)}</option>`).join('')}</select><span class="hint small muted">Recibe las cotizaciones nuevas y la tarea «Primer contacto».</span></div>
    <div class="field"><label for="evfh">Primer seguimiento (horas después de recibirla)</label><input class="input" id="evfh" type="number" min="1" max="168" value="${Number(st.followUpHours)||24}"><span class="err" role="alert"></span></div>`,

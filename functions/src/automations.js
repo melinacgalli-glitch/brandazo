@@ -11,9 +11,9 @@ const { isoLocal } = require('./reminders');
 
 const KEY = 'primera-compra';
 const DEFAULT = {
-  enabled: false, unit: 'Cafelito Cakes', fromName: 'Cafelito', replyTo: '', sendHour: 10, pct: 10, validDays: 30, prefix: 'GRACIAS', since: '',
-  subject: '¡Cafelito tiene un regalo especial para vos! 🎁',
-  body: '¡Hola, {{nombre}}!\n\nGracias por elegir **Cafelito Cakes** para ser parte de tu celebración. Esperamos que hayas disfrutado tu torta tanto como nosotros disfrutamos preparándola.\n\nNos encanta acompañarte en esos momentos especiales. Cada torta que hacemos tiene mucho de lo que nos apasiona: sabores únicos, dedicación y amor por los detalles.\n\nY como queremos volver a verte, tenemos un regalo para vos: **¡un 10% de descuento!** Podés usarlo en tu próximo pedido de tortas o para disfrutar de lo que más te guste en **Cafelito Coffee House**.\n\n{{regalo}}\n\n**P. D.: ¿Qué te pareció tu torta?** Nos encantaría conocer tu opinión. ¡Podés responder directamente a este mail!\n\nUn abrazo,\n**El equipo de Cafelito**'
+  enabled: false, unit: '', fromName: '', replyTo: '', sendHour: 10, pct: 10, validDays: 30, prefix: 'GRACIAS', since: '',
+  subject: '¡Tenemos un regalo especial para vos! 🎁',
+  body: '¡Hola, {{nombre}}!\n\nGracias por tu primera compra. Esperamos que la hayas disfrutado.\n\nComo queremos volver a verte, tenemos un regalo para vos: **¡un 10% de descuento!** para tu próxima compra.\n\n{{regalo}}\n\n**P. D.: ¿Qué te pareció?** Nos encantaría conocer tu opinión: podés responder directamente a este mail.\n\nUn abrazo,\n**El equipo**'
 };
 const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -26,7 +26,7 @@ const str = (v, max) => typeof v === 'string' ? v.trim().slice(0, max) : '';
 
 function cleanCfg(c) {
   const o = { ...DEFAULT, ...(c || {}) };
-  return { enabled: !!o.enabled, unit: str(o.unit, 120) || DEFAULT.unit, fromName: str(o.fromName, 60).replace(/[<>"]/g, '') || 'Cafelito', replyTo: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(str(o.replyTo, 200)) ? str(o.replyTo, 200) : '',
+  return { enabled: !!o.enabled, unit: str(o.unit, 120) || DEFAULT.unit, fromName: str(o.fromName, 60).replace(/[<>"]/g, ''), replyTo: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(str(o.replyTo, 200)) ? str(o.replyTo, 200) : '',
     sendHour: Math.min(21, Math.max(8, Math.trunc(+o.sendHour) || 10)), pct: Math.min(90, Math.max(1, Math.trunc(+o.pct) || 10)), validDays: Math.min(365, Math.max(1, Math.trunc(+o.validDays) || 30)),
     prefix: (str(o.prefix, 12).toUpperCase().replace(/[^A-Z0-9]/g, '') || 'GRACIAS'), since: /^\d{4}-\d{2}-\d{2}$/.test(o.since || '') ? o.since : '', subject: str(o.subject, 200) || DEFAULT.subject, body: str(o.body, 6000) || DEFAULT.body };
 }
@@ -34,14 +34,14 @@ function cleanCfg(c) {
    Diseño con la identidad de la marca (logo y web de Marca → Cafelito, color terracota del logo). */
 // Paleta de cafelito.com.ar: crema, terracota (logo y botones) y verde (títulos en cursiva)
 const C = { bg: '#F8F4F0', card: '#FFFFFF', ink: '#3B2E2A', soft: '#7D6A64', accent: '#A4675F', accentDark: '#8A524B', green: '#2F5D45', tint: '#F6ECE7', line: '#EADFD8' };
-function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, button }) {
+function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, button, brandName, tagline, instagram }) {
   const nm = first(name) || 'hola', serif = "'Cormorant Garamond',Georgia,'Times New Roman',serif", sans = "'Jost','Helvetica Neue',Helvetica,Arial,sans-serif";
-  const ig = cfg.instagram || 'cafelito.co';
+  const ig = String(cfg.instagram || instagram || '').replace(/^@/, '').replace(/[^A-Za-z0-9._]/g, ''), bn = brandName || cfg.fromName || '';
   const site = web ? (/^https?:\/\//.test(web) ? web : 'https://' + web) : '';
   const gift = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:8px 0 22px"><tr><td style="background:${C.tint};border:2px dashed ${C.accent};border-radius:16px;padding:22px 18px" align="center">
     <div style="display:inline-block;background:${C.accent};color:#FFFFFF;border-radius:999px;padding:5px 14px;font:600 11px ${sans};letter-spacing:.16em;text-transform:uppercase">Tu regalo</div>
     <div style="font:italic 600 46px/50px ${serif};color:${C.green};margin:10px 0 2px">${cfg.pct}% off</div>
-    <div style="font:15px/22px ${sans};color:${C.ink}">en tu próxima compra en Cafelito</div>
+    <div style="font:15px/22px ${sans};color:${C.ink}">en tu próxima compra${bn ? ' en ' + esc(bn) : ''}</div>
     <div style="margin:16px auto 6px;display:inline-block;background:${C.card};border-radius:10px;padding:10px 22px;font:700 24px/30px 'Courier New',monospace;letter-spacing:.12em;color:${C.ink};border:1px solid ${C.line}">${esc(code)}</div>
     <div style="font:13px/20px ${sans};color:${C.soft};margin-top:6px">Válido hasta el <b style="color:${C.ink}">${esc(fmtDate(expires))}</b></div>
     <table role="presentation" cellspacing="0" cellpadding="0" style="margin:14px auto 0"><tr>
@@ -52,7 +52,7 @@ function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, 
   const wrapBtn = rows => `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:-4px 0 26px"><tr><td align="center"><table role="presentation" cellspacing="0" cellpadding="0">${rows}</table></td></tr></table>`;
   // button === null: sin botones · button {label,url}: solo ese botón · sin button: los de la primera compra
   const CTA = button === null ? '' : button && button.url ? wrapBtn(pill(button.url, button.label || 'Ver más', true))
-    : site ? wrapBtn(`${pill(site, 'Hacé tu próximo pedido', true)}${pill('https://www.instagram.com/' + ig, 'Seguinos en Instagram', false)}`) : '';
+    : site ? wrapBtn(`${pill(site, 'Hacé tu próximo pedido', true)}${ig ? pill('https://www.instagram.com/' + ig, 'Seguinos en Instagram', false) : ''}`) : '';
   const inline = t => esc(t).replace(/\{\{nombre\}\}/g, esc(nm)).replace(/\*\*(.+?)\*\*/g, `<b style="color:${C.ink}">$1</b>`).replace(/\n/g, '<br>');
   let usedGift = false;
   const blocks = cfg.body.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
@@ -70,7 +70,7 @@ function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, 
   const subject = cfg.subject.replace(/\{\{nombre\}\}/g, nm);
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Jost:wght@400;600&display=swap" rel="stylesheet"><title>${esc(subject)}</title></head>
 <body style="margin:0;padding:0;background:${C.bg}">
-<div style="display:none;max-height:0;overflow:hidden">${code ? `Tenés ${cfg.pct}% de descuento para tu próxima compra en Cafelito.` : esc(subject)}</div>
+<div style="display:none;max-height:0;overflow:hidden">${code ? `Tenés ${cfg.pct}% de descuento para tu próxima compra${bn ? ' en ' + esc(bn) : ''}.` : esc(subject)}</div>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${C.bg};padding:28px 12px"><tr><td align="center">
  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px">
   <tr><td style="padding:6px 0 22px" align="center">${head}</td></tr>
@@ -79,8 +79,8 @@ function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, 
    ${cta}
   </td></tr>
   <tr><td style="padding:22px 18px 0;text-align:center;font:12px/19px ${sans};color:${C.soft}">
-   <div style="font:italic 600 20px ${serif};color:${C.green};margin-bottom:8px">Let coffee connect us.</div>
-   ${site ? `<a href="${esc(site)}" style="color:${C.accent};text-decoration:none;font-weight:600">${esc(String(web).replace(/^https?:\/\//, ''))}</a> · ` : ''}<a href="https://www.instagram.com/${esc(ig)}" style="color:${C.accent};text-decoration:none;font-weight:600">@${esc(ig)}</a><br>
+   ${tagline ? `<div style="font:italic 600 20px ${serif};color:${C.green};margin-bottom:8px">${esc(tagline)}</div>` : ''}
+   ${site ? `<a href="${esc(site)}" style="color:${C.accent};text-decoration:none;font-weight:600">${esc(String(web).replace(/^https?:\/\//, ''))}</a>${ig ? ' · ' : ''}` : ''}${ig ? `<a href="https://www.instagram.com/${esc(ig)}" style="color:${C.accent};text-decoration:none;font-weight:600">@${esc(ig)}</a>` : ''}<br>
    ${esc(reason || `Te escribimos porque compraste en ${cfg.unit}.`)} ${unsubUrl ? `<a href="${esc(unsubUrl)}" style="color:${C.soft};text-decoration:underline">No quiero recibir más mails</a>` : 'Si no querés recibir más mails nuestros, respondé «BAJA» y no te escribimos más.'}
   </td></tr>
  </table>
@@ -89,15 +89,22 @@ function renderMail(cfg, { name, code, expires, logoUrl, web, unsubUrl, reason, 
 }
 /* Logo y web de la marca principal (Marca → identidad) para el mail */
 async function brandAssets(T) {
-  try { const s = await T.collection('state').doc('m_kits').get(); if (!s.exists) return {}; const k = JSON.parse(s.data().json) || {};
-    const kit = k.__marca || {}; const l = (kit.logos || {}).principal; return { logoUrl: l && l.url ? l.url : '', web: (kit.info || {}).web || '' }; } catch { return {}; }
+  // Nombre de la empresa y, si los cargó la plataforma, lema e Instagram (tenants/{t}/settings/mail). Nada fijo de ninguna marca.
+  let out = {};
+  try { const [t, m] = await Promise.all([T.get(), T.collection('settings').doc('mail').get()]); const md = m.exists ? m.data() : {};
+    out = { brandName: (md.brandName || (t.exists && t.data().name) || '').slice(0, 80), tagline: String(md.tagline || '').slice(0, 80), instagram: String(md.instagram || '').slice(0, 40) }; } catch { /* sin datos extra */ }
+  try { const s = await T.collection('state').doc('m_kits').get(); if (!s.exists) return out; const k = JSON.parse(s.data().json) || {};
+    const kit = k.__marca || {}; const l = (kit.logos || {}).principal; return { ...out, logoUrl: l && l.url ? l.url : '', web: (kit.info || {}).web || '' }; } catch { return out; }
 }
-const fromOf = (cfgMail, name) => { const m = String(cfgMail.from || '').match(/<\s*([^>]+)\s*>/); return `${name} <${m ? m[1] : cfgMail.from}>`; };
+const BLOCKED_FROM = /mercado\s*pago|afip|arca\b|banco|brandazo|google|meta\b|facebook|instagram|whatsapp|paypal|soporte t[eé]cnico/i;
+const fromOf = (cfgMail, name) => { const m = String(cfgMail.from || '').match(/<\s*([^>]+)\s*>/), addr = m ? m[1] : cfgMail.from;
+  const n = String(name || '').replace(/[<>"\r\n]/g, '').trim(); return n && !BLOCKED_FROM.test(n) ? `${n} <${addr}>` : addr; };
 
 async function runAutomations(deps) {
   const now = deps.now(), today = isoLocal(now), hour = hourLocal(now), mail = deps.resend || {}, out = [];
   const tenants = deps.tenantIds || (await deps.db.collection('tenants').get()).docs.map(d => d.id);
   for (const tid of tenants) {
+    try {
     const T = deps.db.collection('tenants').doc(tid), cs = await T.collection('settings').doc('auto-' + KEY).get();
     if (!cs.exists) continue; const cfg = cleanCfg(cs.data()); if (!cfg.enabled) continue;
     if (hour < cfg.sendHour) { out.push({ tid, skipped: 'todavía no es la hora' }); continue; }
@@ -114,18 +121,21 @@ async function runAutomations(deps) {
       if ((await sendRef.get()).exists) continue;
       const c = (await T.collection('contacts').doc(o.contactId).get()).data() || {};
       if (!c.email) { await sendRef.set({ at: deps.Timestamp.fromMillis(now), skipped: 'sin email', orderId: o.id, contactId: o.contactId, name: c.name || o.customerName || '' }); out.push({ tid, skipped: 'sin email' }); continue; }
-      if (c.marketingConsent && c.marketingConsent.granted === false) { await sendRef.set({ at: deps.Timestamp.fromMillis(now), skipped: 'no acepta promociones', orderId: o.id, contactId: o.contactId, name: c.name || '' }); continue; }
+      if (!(c.marketingConsent && c.marketingConsent.granted === true)) { await sendRef.set({ at: deps.Timestamp.fromMillis(now), skipped: c.marketingConsent && c.marketingConsent.granted === false ? 'pidió no recibir promociones' : 'no aceptó promociones', orderId: o.id, contactId: o.contactId, name: c.name || '' }); out.push({ tid, skipped: 'sin permiso de promociones' }); continue; }
       if (!(mail.apiKey && mail.from)) { out.push({ tid, skipped: 'falta configurar el envío' }); continue; }
       const expires = plusDays(today, cfg.validDays);
       let code; for (let i = 0; i < 8 && !code; i++) { const k = randCode(cfg.prefix); if (!(await T.collection('coupons').doc(k).get()).exists) code = k; }
-      const { subject, html } = renderMail(cfg, { name: c.name || o.customerName, code, expires, ...(await brandAssets(T)) });
-      let id; try { id = (await sendMail(deps, { ...mail, from: fromOf(mail, cfg.fromName) }, { to: c.email, subject, html, replyTo: cfg.replyTo || undefined, idempotencyKey: `${tid}-${KEY}-${o.contactId}` })).id; }
+      const u = require('./mailings').unsubUrl(mail, tid, o.contactId);
+      const { subject, html } = renderMail(cfg, { name: c.name || o.customerName, code, expires, unsubUrl: u, ...(await brandAssets(T)) });
+      let id; try { id = (await sendMail(deps, { ...mail, from: fromOf(mail, cfg.fromName) }, { to: c.email, subject, html, replyTo: cfg.replyTo || undefined, idempotencyKey: `${tid}-${KEY}-${o.contactId}`,
+        headers: { 'List-Unsubscribe': `<${u}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } })).id; }
       catch (e) { out.push({ tid, error: e.message }); continue; }
       const at = deps.Timestamp.fromMillis(now), b = deps.db.batch();
       b.set(T.collection('coupons').doc(code), { code, automation: KEY, contactId: o.contactId, name: c.name || o.customerName || '', pct: cfg.pct, createdAt: at, sentDate: today, expires, status: 'active', usedAt: null, usedWhere: null, saleAmountMinor: null, orderId: o.id });
       b.set(sendRef, { at, to: c.email, subject, code, expires, orderId: o.id, contactId: o.contactId, name: c.name || '', providerId: id || null });
       await b.commit(); out.push({ tid, sent: c.email, code });
     }
+  } catch (e) { console.error('[automations] empresa', tid, e && e.message); } // una empresa con datos rotos no frena a las demás
   }
   return out;
 }
@@ -170,4 +180,4 @@ async function handleAuto(b, { deps, user, by, tenantRef, role }) {
   return fail(400, 'BAD_KIND', 'Acción desconocida.');
 }
 
-module.exports = { runAutomations, handleAuto, renderMail, brandAssets, cleanCfg, DEFAULT, KEY };
+module.exports = { runAutomations, handleAuto, renderMail, brandAssets, cleanCfg, fromOf, DEFAULT, KEY };
