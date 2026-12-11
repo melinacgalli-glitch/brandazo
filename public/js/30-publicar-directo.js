@@ -12,7 +12,7 @@ let pdCur=null;   // el contenido que está abierto en el editor (la copia de tr
   const _f=flowActions;
   flowActions=function(c){ pdCur=c; const h=_f(c); if(!pdAdmin()) return h;
     if(c.status==='Idea'&&c.ideaSt!=='aprobada')
-      return `<span class="small muted ed-flow-note">Como ${esc((S.company||{}).myRole||'Dueño')}, podés pasarla sin la aprobación de la planificación.</span><button class="btn" data-act="save">Guardar idea</button><button class="btn" data-act="draft" data-pdok>Pasar a producción</button><button class="btn btn-primary" data-act="publish" data-pdok>Marcar como publicado</button>`;
+      return `<span class="small muted ed-flow-note">Como ${esc(roleLabel((S.company||{}).myRole||'Dueño'))}, podés pasarla sin la aprobación de la planificación.</span><button class="btn" data-act="save">Guardar idea</button><button class="btn" data-act="draft" data-pdok>Pasar a producción</button><button class="btn btn-primary" data-act="publish" data-pdok>Marcar como publicado</button>`;
     if(['Borrador','Revisión','Aprobado'].includes(c.status)) return h+`<button class="btn" data-act="publish" data-pdok>Marcar como publicado</button>`;
     return h; };
   // Antes de que el editor guarde: dejar registrada la aprobación de quien lo hace

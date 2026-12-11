@@ -34,3 +34,28 @@ test('verificar: necesita sesión y manda el mail de confirmación', async () =>
   const r = await post('verificar', {}, s.idToken); assert.strictEqual(r.status, 200);
   const m = mails().pop(); assert.strictEqual(m.subject, 'Confirmá tu email para entrar a Brandazo'); assert.match(m.html, /\/accion\?mode=verifyEmail&amp;oobCode=/);
 });
+test('invitar: solo Dueño o Admin, con el límite de usuarios del plan (contando pendientes)', async () => {
+  const db = admin.firestore(), T = db.doc('tenants/inv-co');
+  await T.set({ name: 'Inv Co', ownerUid: 'u1', plan: 'emprende', planStatus: 'activo' });
+  await T.collection('members').doc('u1').set({ uid: 'u1', email: 'melina@cafelito.test', role: 'Dueño' });
+  await T.collection('members').doc('u2').set({ uid: 'u2', email: 'nueva@cafelito.test', role: 'Contenido' });
+  const tok = async (email, pw) => (await (await fetch(`${AU}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=x`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pw, returnSecureToken: true }) })).json()).idToken;
+  await admin.auth().updateUser('u1', { password: 'Clave-dueno-1' });
+  const owner = await tok('melina@cafelito.test', 'Clave-dueno-1'), cont = await tok('nueva@cafelito.test', 'Clave-segura-1');
+  assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'a@x.test', role: 'Ventas' }] })).status, 401);
+  assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'a@x.test', role: 'Ventas' }] }, cont)).status, 403);
+  assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'a@x.test', role: 'Dueño' }] }, owner)).status, 422);
+  // Emprendé: 2 usuarios y ya son 2
+  const full = await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'a@x.test', role: 'Ventas' }] }, owner);
+  assert.strictEqual(full.status, 403); assert.strictEqual((await full.json()).error.code, 'PLAN_LIMIT');
+  await T.update({ plan: 'equipo' }); // 5 usuarios
+  const ok = await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'A@x.test', role: 'Ventas' }, { email: 'b@x.test', role: 'Contenido' }] }, owner);
+  assert.strictEqual(ok.status, 201, await ok.clone().text());
+  const inv = await db.doc('invites/a@x.test__inv-co').get(); assert.strictEqual(inv.data().role, 'Ventas'); assert.strictEqual(inv.data().invitedBy, 'u1');
+  // 2 + 2 pendientes = 4; dos más pasan el límite de 5
+  assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'c@x.test', role: 'Ventas' }, { email: 'd@x.test', role: 'Ventas' }] }, owner)).status, 403);
+  // Re-invitar a alguien pendiente (para cambiar el rol) no suma
+  assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'a@x.test', role: 'Atención' }, { email: 'c@x.test', role: 'Ventas' }] }, owner)).status, 201);
+  assert.strictEqual((await db.doc('invites/a@x.test__inv-co').get()).data().role, 'Atención');
+  assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'nueva@cafelito.test', role: 'Ventas' }] }, owner)).status, 409);
+});

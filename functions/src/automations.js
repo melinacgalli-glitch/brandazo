@@ -145,7 +145,7 @@ async function handleAuto(b, { deps, user, by, tenantRef, role }) {
   const fail = (status, code, message) => ({ status, body: { error: { code, message } } });
   const now = deps.now ? deps.now() : new Date(), at = deps.Timestamp.fromDate(now), today = isoLocal(now.getTime());
   if (b.kind === 'auto-save') {
-    if (!['Dueño', 'Admin'].includes(role)) return fail(403, 'FORBIDDEN', 'Solo Dueño o Admin pueden cambiar las automatizaciones.');
+    if (!require('./roles').can(role, 'autoCfg')) return fail(403, 'FORBIDDEN', 'Solo Dueño o Admin pueden cambiar las automatizaciones.');
     const cfg = cleanCfg(b.config); const ref = tenantRef.collection('settings').doc('auto-' + KEY), prev = await ref.get();
     if (cfg.enabled && !cfg.since) cfg.since = (prev.exists && prev.data().since) || today;
     await ref.set({ ...cfg, updatedAt: at, updatedBy: user.uid, updatedByName: by });

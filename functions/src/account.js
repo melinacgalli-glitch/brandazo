@@ -37,8 +37,9 @@ async function limit(deps, email) {
 }
 
 async function handleAccount(req, res, deps) {
-  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa)\/?$/);
+  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar)\/?$/);
   try {
+    if (m && m[1] === 'invitar') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await invite(req, deps)); }
     if (m && m[1] === 'empresa') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await createCompany(req, deps)); }
     if (!m) throw new HttpError(404, 'NOT_FOUND', 'Ruta inexistente.');
     if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.');
@@ -65,7 +66,7 @@ async function handleAccount(req, res, deps) {
     await send(deps, user.email, 'Confirmá tu email para entrar a Brandazo', mailHtml({ title: 'Confirmá tu email', text: `Para terminar de crear tu cuenta en Brandazo, confirmá que <b>${esc(user.email)}</b> es tuyo.`, button: 'Confirmar mi email', link, foot: 'Si no creaste una cuenta en Brandazo, ignorá este mail.' }));
     return res.json({ ok: true });
   } catch (e) {
-    const err = e instanceof HttpError ? e : m && m[1] === 'empresa' ? new HttpError(500, 'CREATE_FAILED', 'No se pudo crear la empresa. Probá de nuevo en unos minutos.') : new HttpError(502, 'SEND_FAILED', 'No pudimos mandar el mail. Probá de nuevo en unos minutos.');
+    const err = e instanceof HttpError ? e : m && m[1] === 'empresa' ? new HttpError(500, 'CREATE_FAILED', 'No se pudo crear la empresa. Probá de nuevo en unos minutos.') : m && m[1] === 'invitar' ? new HttpError(500, 'INVITE_FAILED', 'No se pudo crear la invitación. Probá de nuevo en unos minutos.') : new HttpError(502, 'SEND_FAILED', 'No pudimos mandar el mail. Probá de nuevo en unos minutos.');
     if (!(e instanceof HttpError)) console.error('[cuenta]', e.code || '', e.message);
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
   }
@@ -102,4 +103,36 @@ async function createCompany(req, deps) {
   await batch.commit();
   return { tenantId: tid, name, plan: plan.plan, planStatus: plan.planStatus, trialEndsAtMs: plan.trialEndsAt ? plan.trialEndsAt.toMillis() : null };
 }
-module.exports = { handleAccount, createCompany, ownLink, mailHtml };
+
+/* POST /api/v1/cuenta/invitar {tenantId, invites:[{email, role}]}  (Dueño o Admin de la empresa)
+   Crea las invitaciones controlando el límite de usuarios del plan: personas del equipo + invitaciones pendientes
+   (sin contar dos veces a quien ya entró). El navegador ya no puede crear invitaciones directo (firestore.rules). */
+async function invite(req, deps) {
+  const P = require('./plans'), R = require('./roles');
+  const h = req.get('authorization') || ''; const tok = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!tok) throw new HttpError(401, 'NO_SESSION', 'Iniciá sesión.');
+  let user; try { user = await deps.auth.verifyIdToken(tok); } catch { throw new HttpError(401, 'NO_SESSION', 'La sesión venció. Volvé a iniciar sesión.'); }
+  const b = req.body || {}, tid = String(b.tenantId || '');
+  if (!/^[a-z0-9-]{1,100}$/.test(tid)) throw new HttpError(400, 'BAD_TENANT', 'Falta la empresa.');
+  const T = deps.db.collection('tenants').doc(tid);
+  const [me, tenant] = await Promise.all([T.collection('members').doc(user.uid).get(), T.get()]);
+  if (!me.exists || !R.can(me.data().role, 'equipo')) throw new HttpError(403, 'FORBIDDEN', 'Solo el Dueño o un Admin pueden invitar.');
+  const list = (Array.isArray(b.invites) ? b.invites : []).slice(0, 10).map(x => ({ email: String((x && x.email) || '').trim().toLowerCase(), role: String((x && x.role) || '') }));
+  if (!list.length) throw new HttpError(422, 'VALIDATION', 'Escribí al menos un email.');
+  const bad = list.filter(x => !emailOk(x.email) || !R.ROLES.includes(x.role) || x.role === 'Dueño');
+  if (bad.length) throw new HttpError(422, 'VALIDATION', 'Revisá los emails y los roles.');
+  if (new Set(list.map(x => x.email)).size !== list.length) throw new HttpError(422, 'VALIDATION', 'Hay emails repetidos.');
+  const [ms, inv] = await Promise.all([T.collection('members').get(), deps.db.collection('invites').where('tenantId', '==', tid).get()]);
+  const inTeam = new Set(ms.docs.map(d => String(d.data().email || '').toLowerCase()));
+  const pending = new Set(inv.docs.map(d => String(d.data().email || '').toLowerCase()).filter(e => !inTeam.has(e)));
+  if (list.some(x => inTeam.has(x.email))) throw new HttpError(409, 'ALREADY_MEMBER', 'Alguno de esos emails ya está en el equipo.');
+  const fresh = list.filter(x => !pending.has(x.email));
+  const p = P.effectivePlan(tenant.exists ? tenant.data() : {}, deps.now()), max = p.limits.users;
+  if (inTeam.size + pending.size + fresh.length > max) throw new HttpError(403, 'PLAN_LIMIT', `Tu plan ${P.NAMES[p.key]} permite ${max} usuario${max > 1 ? 's' : ''} (contando invitaciones pendientes). Hoy hay ${inTeam.size + pending.size}.`);
+  const at = deps.Timestamp.fromMillis(deps.now()), batch = deps.db.batch(), tname = (tenant.exists && tenant.data().name) || tid;
+  list.forEach(x => batch.set(deps.db.collection('invites').doc(`${x.email}__${tid}`), { email: x.email, tenantId: tid, tenantName: tname, role: x.role, invitedBy: user.uid, invitedByName: me.data().name || user.email || '', createdAt: at }));
+  batch.set(T.collection('audit').doc(), { at, by: user.uid, byName: me.data().name || user.email || '', action: 'invitaciones', emails: list.map(x => x.email) });
+  await batch.commit();
+  return { ok: true, created: list.length };
+}
+module.exports = { handleAccount, createCompany, invite, ownLink, mailHtml };

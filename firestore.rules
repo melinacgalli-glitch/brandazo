@@ -15,7 +15,21 @@ service cloud.firestore {
       return verified() && myEmail() in get(/databases/$(database)/documents/config/platform).data.admins;
     }
     function onlyChanges(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
-    function teamRole(r) { return r in ['Admin', 'Marketing', 'Ventas', 'Atención']; }
+    // Roles (etapa de roles, 11/12/2026). La misma tabla está en functions/src/roles.js y public/js/35-roles.js.
+    // 'Marketing' se muestra como «Responsable de Marketing»; 'Contenido' como «Creador/a de contenido».
+    function teamRole(r) { return r in ['Admin', 'Marketing', 'Contenido', 'Ventas', 'Atención']; }
+    function roleIn(t, rs) { return isMember(t) && myRole(t) in rs; }
+    function canCRM(t) { return roleIn(t, ['Dueño', 'Admin', 'Marketing', 'Ventas', 'Atención']); }
+    // Quién escribe cada parte de los datos de la empresa (tenants/{t}/state/{parte})
+    function stateWriters(p) {
+      return p == 'log' ? ['Dueño', 'Admin', 'Marketing', 'Contenido', 'Ventas', 'Atención']
+        : p in ['x', 'm_segments'] ? ['Dueño', 'Admin', 'Marketing', 'Ventas', 'Atención']
+        : p in ['m_objectives', 'm_kpis', 'm_personas', 'm_positioning', 'm_mainBrand', 'm_plan', 'm_budget', 'm_funnels', 'm_campaigns', 'm_accounts'] ? ['Dueño', 'Admin', 'Marketing']
+        : p in ['m_contents', 'm_editorialPlans', 'm_edV', 'm_kits'] ? ['Dueño', 'Admin', 'Marketing', 'Contenido']
+        : p == 'm_approvals' ? ['Dueño', 'Admin', 'Marketing']
+        : p in ['m_plans', 'm_courses', 'm_services', 'm_waNumber'] ? ['Dueño', 'Admin', 'Ventas']
+        : ['Dueño', 'Admin'];
+    }
 
     // Administradores de la plataforma (lo carga el script de alta, nunca el navegador)
     match /config/platform {
@@ -26,12 +40,8 @@ service cloud.firestore {
     // Invitaciones: id = "<email>__<tenantId>"
     match /invites/{inviteId} {
       allow read: if (verified() && resource.data.email == myEmail()) || isAdmin(resource.data.tenantId);
-      allow create: if isAdmin(request.resource.data.tenantId)
-        && inviteId == request.resource.data.email + '__' + request.resource.data.tenantId
-        && request.resource.data.email == request.resource.data.email.lower()
-        && teamRole(request.resource.data.role)
-        && request.resource.data.invitedBy == request.auth.uid
-        && request.resource.data.keys().hasOnly(['email', 'tenantId', 'tenantName', 'role', 'invitedBy', 'invitedByName', 'createdAt']);
+      // Se crean desde el servidor (POST /api/v1/cuenta/invitar), que controla el límite de usuarios del plan
+      allow create: if false;
       allow update: if isAdmin(resource.data.tenantId) && onlyChanges(['role']) && teamRole(request.resource.data.role);
       allow delete: if isAdmin(resource.data.tenantId) || (verified() && resource.data.email == myEmail());
     }
@@ -68,7 +78,7 @@ service cloud.firestore {
       // Datos de la empresa guardados desde la app (JSON por partes)
       match /state/{part} {
         allow read: if isMember(t);
-        allow write: if isMember(t)
+        allow write: if roleIn(t, stateWriters(part))
           && request.resource.data.keys().hasOnly(['json', 'updatedAt', 'by'])
           && request.resource.data.json is string
           && request.resource.data.json.size() < 1000000
@@ -77,8 +87,8 @@ service cloud.firestore {
 
       // Cotizaciones convertidas en oportunidades: el equipo solo mueve el seguimiento
       match /opportunities/{o} {
-        allow read: if isMember(t);
-        allow update: if isMember(t)
+        allow read: if canCRM(t);
+        allow update: if canCRM(t)
           && onlyChanges(['stage', 'owner', 'lostReason', 'lostNote', 'canRecontact', 'nextFollowUpAt', 'nextAction', 'updatedAt', 'stageHistory', 'proposal', 'won', 'negotiation', 'campaignId'])
           && (!('campaignId' in request.resource.data) || request.resource.data.campaignId == null || (request.resource.data.campaignId is string && request.resource.data.campaignId.size() <= 64))
           && (!('nextAction' in request.resource.data) || request.resource.data.nextAction == null || (request.resource.data.nextAction is string && request.resource.data.nextAction.size() <= 200))
@@ -100,7 +110,7 @@ service cloud.firestore {
       match /settings/{s} {
         allow read: if isMember(t);
         // Qué marca corresponde a cada cuenta conectada
-        allow write: if isAdmin(t) && s == 'social'
+        allow write: if roleIn(t, ['Dueño', 'Admin', 'Marketing']) && s == 'social'
           && request.resource.data.keys().hasOnly(['brandByAccount', 'updatedAt', 'updatedBy'])
           && request.resource.data.brandByAccount is map;
         allow write: if isAdmin(t) && s == 'cafelito-eventos'
@@ -111,8 +121,8 @@ service cloud.firestore {
 
       // Historia de cada cotización: se agrega a nombre propio, no se edita ni se borra
       match /activities/{a} {
-        allow read: if isMember(t);
-        allow create: if isMember(t) && request.resource.data.by == request.auth.uid
+        allow read: if canCRM(t);
+        allow create: if canCRM(t) && request.resource.data.by == request.auth.uid
           && request.resource.data.opportunityId is string
           && request.resource.data.type in ['etapa', 'contacto', 'nota', 'cobro', 'cambio']
           && request.resource.data.text is string && request.resource.data.text.size() <= 2000;
@@ -126,28 +136,28 @@ service cloud.firestore {
       }
 
       // Solo lectura para el equipo; las escribe el servidor
-      match /contacts/{id} { allow read: if isMember(t); allow write: if false; }
-      match /eventQuotes/{id} { allow read: if isMember(t); allow write: if false; }
-      match /orders/{id} { allow read: if isMember(t); allow write: if false; } // pedidos de la tienda: solo los escribe el servidor
-      match /subscriptions/{id} { allow read: if isMember(t); allow write: if false; } // suscripciones (Work): solo el servidor
-      match /enrollments/{id} { allow read: if isMember(t); allow write: if false; } // inscripciones (Academy): solo el servidor
-      match /contactEvents/{id} { allow read: if isMember(t); allow write: if false; } // lo que cada contacto pidió desde la web
-      match /coupons/{id} { allow read: if isMember(t); allow write: if false; } // códigos de descuento: los crea y canjea el servidor
-      match /cwReservations/{id} { allow read: if isMember(t); allow write: if false; } // reservas de salas: las crea, mueve y cancela el servidor
-      match /cwSlots/{id} { allow read: if isMember(t); allow write: if false; }        // medias horas ocupadas (evitan superposiciones)
-      match /mailings/{id} { allow read: if isMember(t); allow write: if false; }   // envíos a segmentos: los arma y manda el servidor
-      match /mailSends/{id} { allow read: if isMember(t); allow write: if false; }  // uno por persona y envío
+      match /contacts/{id} { allow read: if canCRM(t); allow write: if false; }
+      match /eventQuotes/{id} { allow read: if canCRM(t); allow write: if false; }
+      match /orders/{id} { allow read: if canCRM(t); allow write: if false; } // pedidos de la tienda: solo los escribe el servidor
+      match /subscriptions/{id} { allow read: if canCRM(t); allow write: if false; } // suscripciones (Work): solo el servidor
+      match /enrollments/{id} { allow read: if canCRM(t); allow write: if false; } // inscripciones (Academy): solo el servidor
+      match /contactEvents/{id} { allow read: if canCRM(t); allow write: if false; } // lo que cada contacto pidió desde la web
+      match /coupons/{id} { allow read: if canCRM(t); allow write: if false; } // códigos de descuento: los crea y canjea el servidor
+      match /cwReservations/{id} { allow read: if canCRM(t); allow write: if false; } // reservas de salas: las crea, mueve y cancela el servidor
+      match /cwSlots/{id} { allow read: if canCRM(t); allow write: if false; }        // medias horas ocupadas (evitan superposiciones)
+      match /mailings/{id} { allow read: if canCRM(t); allow write: if false; }   // envíos a segmentos: los arma y manda el servidor
+      match /mailSends/{id} { allow read: if canCRM(t); allow write: if false; }  // uno por persona y envío
       match /mailTests/{id} { allow read, write: if false; }                         // pruebas hechas (solo el servidor)
-      match /autoSends/{id} { allow read: if isMember(t); allow write: if false; } // mails enviados por automatizaciones
+      match /autoSends/{id} { allow read: if canCRM(t); allow write: if false; } // mails enviados por automatizaciones
       match /tasks/{id} {
-        allow read: if isMember(t);
+        allow read: if canCRM(t);
         // El equipo solo marca la tarea como hecha
-        allow update: if isMember(t) && onlyChanges(['status', 'doneAt', 'doneBy', 'doneByName'])
+        allow update: if canCRM(t) && onlyChanges(['status', 'doneAt', 'doneBy', 'doneByName'])
           && request.resource.data.status == 'hecha' && request.resource.data.doneBy == request.auth.uid;
         allow create, delete: if false;
       }
       match /notifications/{id} { allow read: if isMember(t); allow write: if false; }
-      match /pipelines/{id} { allow read: if isMember(t); allow write: if false; }
+      match /pipelines/{id} { allow read: if canCRM(t); allow write: if false; }
       // Redes y anuncios conectados (los escribe el servidor). Los permisos de acceso van en private/*: nunca se leen desde el navegador.
       match /connections/{id} { allow read: if isMember(t); allow write: if false; }
       match /social/{id} { allow read: if isMember(t); allow write: if false; }

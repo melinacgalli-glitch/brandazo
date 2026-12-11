@@ -38,11 +38,5 @@
       const p=$('#segpw'); if(p) p.onclick=async()=>{ p.classList.add('is-loading'); try{ await sendReset(C.user.email); toast('Te mandamos el enlace a '+C.user.email); }catch(e){ toast(e.message||'No se pudo mandar el enlace.'); } p.classList.remove('is-loading'); }; }; }
 
   /* Roles y permisos: lo que de verdad se aplica hoy */
-  if(typeof cfgRoles==='function'){ const _cr=cfgRoles; cfgRoles=function(){ if(!cloudCo()) return _cr(); S.rolesReviewed=true;
-    const R=[['Dueño','Todo, incluido el plan de la empresa.'],['Admin','Todo menos el plan: invita al equipo, cambia roles, manda envíos de mail, prende automatizaciones, bloquea horarios.'],
-      ['Ventas','Carga y atiende ventas, cotizaciones y reservas; puede ganar cotizaciones y cambiar el estado de una venta.'],['Atención','Carga ventas y reservas y atiende contactos. No cancela ventas ni gana cotizaciones.'],
-      ['Marketing','Estrategia, contenidos, campañas y contactos. Arma envíos de mail (los confirma Dueño o Admin). No carga ventas.']];
-    return `<p class="muted" style="max-width:680px;margin-bottom:16px">Esto es lo que puede hacer cada rol hoy, y lo controla el servidor (aunque alguien lo intente por fuera de la pantalla, no puede). Todavía cualquier persona del equipo puede editar estrategia, contenidos y campañas.</p>
-      <div class="bz-roles">${R.map(([r,d])=>`<section class="card"><h3 style="margin-bottom:6px">${r}</h3><p class="small">${d}</p></section>`).join('')}</div>
-      <div class="alert alert-info" style="margin-top:16px">${ic('info')}<div><b>Próximamente:</b> roles a medida y permisos por unidad de negocio.</div></div>`; }; }
+  /* Configuración → Roles: la tabla real está en 1-base.js (cfgRoles, desde BZ_CAN) */
 })();

@@ -12,7 +12,7 @@ before(async () => {
     firestore: { host: '127.0.0.1', port: 8080, rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8') },
     storage: { host: '127.0.0.1', port: 9199, rules: fs.readFileSync(path.join(__dirname, '..', 'storage.rules'), 'utf8') } });
   // Miembros cargados por REST con permisos de administrador del emulador (sin pasar por las reglas)
-  for (const [p, uid, role] of [['tenants/cafelito/members/u-dueno', 'u-dueno', 'Dueño'], ['tenants/otra/members/u-ext', 'u-ext', 'Dueño'], ['tenants/cafelito/members/u-ventas', 'u-ventas', 'Ventas']])
+  for (const [p, uid, role] of [['tenants/cafelito/members/u-dueno', 'u-dueno', 'Dueño'], ['tenants/otra/members/u-ext', 'u-ext', 'Dueño'], ['tenants/cafelito/members/u-ventas', 'u-ventas', 'Ventas'], ['tenants/cafelito/members/u-cont', 'u-cont', 'Contenido']])
     await fetch(`http://127.0.0.1:8080/v1/projects/demo-brandazo/databases/(default)/documents/${p}`, { method: 'PATCH', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { uid: { stringValue: uid }, role: { stringValue: role } } }) });
 });
 after(async () => { await env.cleanup(); });
@@ -50,12 +50,17 @@ test('logo de la empresa: Dueño/Admin lo cambian, el resto del equipo solo lo v
   await assertSucceeds(deleteObject(ref(d, 'tenants/cafelito/empresa/1-logo.png')));
 });
 
-test('archivos de contenidos: el equipo sube videos hasta 100 MB; otra empresa no ve', async () => {
-  const s = st('u-ventas', 'ventas@cafelito.test');
+test('archivos de contenidos: quien crea contenidos sube videos hasta 100 MB; Ventas solo los ve; otra empresa no ve', async () => {
+  const s = st('u-cont', 'cont@cafelito.test'), v = st('u-ventas', 'ventas@cafelito.test');
+  await assertFails(uploadBytes(ref(v, 'tenants/cafelito/contenidos/c1/0-reel.mp4'), png, { contentType: 'video/mp4' }));
+  await assertFails(uploadBytes(ref(v, 'tenants/cafelito/marcas/x/0-logo.png'), png, { contentType: 'image/png' }));
+  await assertSucceeds(uploadBytes(ref(s, 'tenants/cafelito/marcas/x/9-logo.png'), png, { contentType: 'image/png' }));
   await assertSucceeds(uploadBytes(ref(s, 'tenants/cafelito/contenidos/c1/1-reel.mp4'), png, { contentType: 'video/mp4' }));
   await assertSucceeds(uploadBytes(ref(s, 'tenants/cafelito/contenidos/c1/2-foto.jpg'), png, { contentType: 'image/jpeg' }));
   await assertSucceeds(getBytes(ref(s, 'tenants/cafelito/contenidos/c1/2-foto.jpg')));
   await assertFails(uploadBytes(ref(s, 'tenants/cafelito/contenidos/c1/3-x.exe'), png, { contentType: 'application/x-msdownload' }));
   await assertFails(getBytes(ref(st('u-ext', 'otra@empresa.test'), 'tenants/cafelito/contenidos/c1/2-foto.jpg')));
+  await assertSucceeds(getBytes(ref(v, 'tenants/cafelito/contenidos/c1/2-foto.jpg')));
+  await assertFails(deleteObject(ref(v, 'tenants/cafelito/contenidos/c1/2-foto.jpg')));
   await assertSucceeds(deleteObject(ref(s, 'tenants/cafelito/contenidos/c1/1-reel.mp4')));
 });

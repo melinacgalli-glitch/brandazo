@@ -190,15 +190,8 @@ async function handleOrderStatus(b, { deps, user, by, tenantRef }) {
 
 /* Qué rol puede hacer cada acción (el navegador también lo muestra, pero la regla vale acá).
    Dueño y Admin: todo. Ventas y Atención: cargar y atender ventas y reservas. Marketing: contactos y envíos (los envíos los confirma Dueño/Admin). */
-const SELLERS = ['Dueño', 'Admin', 'Ventas', 'Atención'];
-function roleDenied(b, role) {
-  const k = b.kind || 'contact';
-  if (['order-status', 'sub-status', 'enr-status'].includes(k) && !['Dueño', 'Admin', 'Ventas'].includes(role)) return 'Solo Dueño, Admin o Ventas pueden cambiar el estado de una venta.';
-  if (['order', 'subscription', 'enrollment', 'coupon-redeem'].includes(k) && !SELLERS.includes(role)) return 'Tu rol no puede cargar ventas. Pedíselo a alguien de Ventas o a un Admin.';
-  if (k === 'cw-reserve' && b.mode === 'bloqueo' && !['Dueño', 'Admin'].includes(role)) return 'Solo Dueño o Admin pueden bloquear horarios de las salas.';
-  if (['cw-reserve', 'cw-cancel', 'cw-move'].includes(k) && !SELLERS.includes(role)) return 'Tu rol no puede tomar ni cambiar reservas de salas.';
-  return '';
-}
+/* Permisos por rol: una sola tabla en roles.js (la misma que usa la app). */
+function roleDenied(b, role) { return require('./roles').kindDenied(b, role); }
 
 /* Límites del plan (etapa 2 de Planes). Devuelve la respuesta de error o null si se puede seguir.
    Los formularios y la tienda de la web NO pasan por acá: un cliente que escribe desde la web nunca se pierde. */

@@ -130,7 +130,7 @@ async function handleMailing(b, { deps, user, by, tenantRef, role }) {
     const a = await audience(tenantRef, ids); return { status: 200, body: { ...a, dailyMax: DAILY_MAX } };
   }
   if (b.kind === 'mail-cancel') {
-    if (!['Dueño', 'Admin'].includes(role)) return fail(403, 'FORBIDDEN', 'Solo Dueño o Admin pueden cancelar un envío.');
+    if (!require('./roles').can(role, 'mailEnviar')) return fail(403, 'FORBIDDEN', 'Solo Dueño, Admin o Responsable de Marketing pueden cancelar un envío.');
     const ref = tenantRef.collection('mailings').doc(str(b.id, 100) || '_'); const s = await ref.get();
     if (!s.exists) return fail(404, 'NOT_FOUND', 'No existe ese envío.'); if (s.data().status !== 'scheduled') return fail(409, 'NOT_SCHEDULED', 'Solo se puede cancelar un envío que todavía no salió.');
     await ref.update({ status: 'cancelled', cancelledAt: at, cancelledBy: by });
@@ -149,7 +149,7 @@ async function handleMailing(b, { deps, user, by, tenantRef, role }) {
     return { status: 200, body: { sentTo: user.email, testHash: hash } };
   }
   if (b.kind === 'mail-send') {
-    if (!['Dueño', 'Admin'].includes(role)) return fail(403, 'FORBIDDEN', 'Solo Dueño o Admin pueden enviar. Podés dejarlo armado y avisarles.');
+    if (!require('./roles').can(role, 'mailEnviar')) return fail(403, 'FORBIDDEN', 'Solo Dueño, Admin o Responsable de Marketing pueden enviar. Podés dejarlo armado y avisarles.');
     if (!ids.length) return fail(422, 'NO_PEOPLE', 'Elegí al menos una persona.'); if (ids.length > MAX_PEOPLE) return fail(422, 'TOO_MANY', `Hasta ${MAX_PEOPLE} personas por envío.`);
     const t = await tenantRef.collection('mailTests').doc(hash).get();
     if (!t.exists || now - (t.data().atMs || 0) > 14 * 864e5) return fail(409, 'NEEDS_TEST', 'Primero mandate una prueba de este mail (si cambiaste el texto, hace falta otra).');

@@ -162,7 +162,7 @@ async function loadTenant(t){
   const [parts,members]=await Promise.all([fbDb.collection(`tenants/${t.tid}/state`).get(),loadMembers(t.tid,['Dueño','Admin'].includes(t.role))]);
   parts.forEach(d=>{ let v; try{ v=JSON.parse(d.data().json); }catch(e){ return; }
     C.last[`${t.tid}/${d.id}`]=d.data().json;
-    if(d.id==='base') Object.assign(st,v); else if(d.id==='x') st.x=v; else if(d.id.startsWith('m_')) st.m[d.id.slice(2)]=v; });
+    if(d.id==='base') Object.assign(st,v); else if(d.id==='log'){ st.activity=v.activity||[]; st.audit=v.audit||[]; } else if(d.id==='x') st.x=v; else if(d.id.startsWith('m_')) st.m[d.id.slice(2)]=v; });
   st.members=members;
   STORE.set(c,st);
   if(typeof edMigrate==='function') edMigrate(st.m);
@@ -178,8 +178,11 @@ async function loadMembers(tid,isAdmin){
 /* ---------- Guardado en la nube (solo las partes que cambiaron) ---------- */
 const PART_SKIP=new Set(['contentsBackupV1']);
 function tenantParts(st){
-  const parts={ base:{workspaces:st.workspaces,brands:st.brands,integrations:st.integrations,activity:(st.activity||[]).slice(0,200),plan:st.plan,demo:!!st.demo,audit:(st.audit||[]).slice(0,200),logo:st.logo||null} };
-  Object.keys(st.m||{}).forEach(k=>{ if(!PART_SKIP.has(k)) parts['m_'+k]=st.m[k]; });
+  // base: datos de la empresa (solo Dueño/Admin). log: actividad, que registra todo el equipo (antes iba dentro de base).
+  const parts={ base:{workspaces:st.workspaces,brands:st.brands,integrations:st.integrations,plan:st.plan,demo:!!st.demo,logo:st.logo||null},
+    log:{activity:(st.activity||[]).slice(0,200),audit:(st.audit||[]).slice(0,200)} };
+  // Las aprobaciones se guardan antes que los contenidos: así nadie ve un «Aprobado» sin su aprobación anotada
+  Object.keys(st.m||{}).sort((a,b)=>(b==='approvals')-(a==='approvals')).forEach(k=>{ if(!PART_SKIP.has(k)) parts['m_'+k]=st.m[k]; });
   if(st.x) parts.x=st.x;
   return parts;
 }
@@ -220,7 +223,19 @@ function merge3(base,local,remote){
   }
   return local; // el mismo dato cambiado por las dos personas a la vez: queda el último
 }
-function applyPart(st,id,val){ if(id==='base'){ const keep=st.members; Object.assign(st,val); st.members=keep; } else if(id==='x') st.x=val; else if(id.startsWith('m_')) st.m[id.slice(2)]=val; }
+function applyPart(st,id,val){ if(id==='base'){ const keep=st.members, v={...val}; delete v.activity; delete v.audit; Object.assign(st,v); st.members=keep; }
+  else if(id==='log'){ st.activity=(val&&val.activity)||[]; st.audit=(val&&val.audit)||[]; }
+  else if(id==='x'){ if(val!==undefined) st.x=val; }
+  else if(id.startsWith('m_')){ const k=id.slice(2), def=emptyModules()[k]; if(val!==undefined) st.m[k]=val; else if(def!==undefined) st.m[k]=def; else delete st.m[k]; } }
+/* Lo guardado en el servidor, con la forma con que la app arma cada parte (base ya no lleva la actividad) */
+function partView(id,json){ if(json===undefined) return undefined; if(id!=='base') return json;
+  try{ const v=JSON.parse(json); return J({workspaces:v.workspaces,brands:v.brands,integrations:v.integrations,plan:v.plan,demo:!!v.demo,logo:v.logo||null}); }catch(e){ return json; } }
+/* ¿Hay un cambio mío en esa parte que todavía no se guardó? (las partes que mi rol no puede escribir nunca cuentan) */
+function partDirty(c,id,val){ const srv=C.last[`${c.tid}/${id}`], json=J(val);
+  if(srv===undefined) return !(emptyVal(val)||(id.startsWith('m_')&&json===J(emptyModules()[id.slice(2)]))||(id==='x'&&typeof emptyX==='function'&&json===J(emptyX()))); // lo vacío o lo de fábrica no es un cambio
+  return json!==srv&&json!==partView(id,srv,c); }
+const PART_AREA={estrategia:'la estrategia ni las campañas',contenidos:'los contenidos',aprobar:'las aprobaciones',catalogo:'los precios del catálogo',crm:'el CRM',empresa:'los datos de la empresa ni las unidades'};
+const emptyVal=v=>v==null||J(v)==='[]'||J(v)==='{}'||v===''||v===0;
 const typing=()=>{ const a=document.activeElement; return !!(a&&a.closest&&a.closest('#root input,#root textarea,#root select,#root [contenteditable]')) || !!$('#layer .modal,#layer .drawer'); };
 function softRender(){ if(typing()){ C.redraw=true; return; } C.redraw=false; render(); }
 document.addEventListener('focusout',()=>setTimeout(()=>{ if(C.redraw&&!typing()) softRender(); },50));
@@ -228,12 +243,15 @@ C.noWrite=new Set();
 async function flushCloud(){
   if(!C.user||!fbDb) return; clearTimeout(C.timer);
   if(C.flushing){ C.again=true; return; } C.flushing=true;
-  let wrote=0, merged=false, failed=false, denied=false; const big=[];
+  let wrote=0, merged=false, failed=false, denied=false; const big=[], blocked=new Set();
   try{
     for(const c of S.companies.filter(x=>x.cloud&&!C.noWrite.has(x.tid))){ const st=STORE.get(c); if(!st) continue;
       try{ if(S.company===c) localStorage.setItem('bz-cur',c.tid); }catch(e){}
       for(const [id,val] of Object.entries(tenantParts(st))){ const json=J(val), key=`${c.tid}/${id}`;
-        if(C.last[key]===json) continue;
+        if(!partDirty(c,id,val)) continue;
+        if(!bzCanPart(id,c.myRole)){ // mi rol no puede guardar esa parte: se descarta el cambio local (el servidor tampoco lo aceptaría)
+          const srv=C.last[key]; try{ applyPart(st,id,srv===undefined?undefined:JSON.parse(srv)); }catch(e){}
+          if(!emptyVal(val)) blocked.add(BZ_PARTS[id]||'empresa'); continue; }
         if(json.length>900000){ big.push(id); continue; }
         if(!wrote&&!merged) setSync('pending');
         const ref=fbDb.doc(`tenants/${c.tid}/state/${id}`), base=C.last[key];
@@ -246,12 +264,14 @@ async function flushCloud(){
             return {out,mix}; });
           C.last[key]=res.out; wrote++;
           if(res.mix){ applyPart(st,id,JSON.parse(res.out)); merged=true; }
-        }catch(e){ failed=true; if(e.code==='permission-denied'){ denied=true; C.noWrite.add(c.tid); } console.warn('[nube] guardado',c.tid,id,e.code||e.message); break; }
+        }catch(e){ if(e.code==='permission-denied'){ denied=true; const srv=C.last[key]; try{ applyPart(st,id,srv===undefined?undefined:JSON.parse(srv)); }catch(x){} blocked.add(BZ_PARTS[id]||'empresa'); continue; }
+          failed=true; console.warn('[nube] guardado',c.tid,id,e.code||e.message); break; }
       }
     }
   } finally { C.flushing=false; }
   if(big.length&&!flushCloud.warned){ flushCloud.warned=true; toast('Hay datos muy grandes que no se pudieron guardar en la nube: '+big.join(', ')); }
-  if(failed){ C.saveErr=true; setSync('error'); toast(denied?'No tenés permiso para guardar en esa empresa (quizás te cambiaron el rol). Recargá la página.':'No se pudo guardar en la nube. Reintentamos al próximo cambio.'); }
+  if(blocked.size){ toast(`Tu rol${S.company&&S.company.myRole?' ('+roleLabel(S.company.myRole)+')':''} no puede cambiar ${[...blocked].map(k=>PART_AREA[k]||'esa parte').join(', ')}: se descartó ese cambio.${denied?' Si te cambiaron el rol, recargá la página.':''}`); softRender(); }
+  if(failed){ C.saveErr=true; setSync('error'); toast('No se pudo guardar en la nube. Reintentamos al próximo cambio.'); }
   else if(wrote||merged){ C.saveErr=false; setSync('saved'); } else if(C.sync==='pending') setSync('ok');
   if(merged){ softRender(); toast('Se sumaron cambios que hizo otra persona del equipo'); }
   if(C.again){ C.again=false; cloudSave(); }
@@ -263,13 +283,13 @@ function watchState(){
   C.watchUnsub=fbDb.collection(`tenants/${c.tid}/state`).onSnapshot(snap=>{ const st=STORE.get(c); if(!st) return; let changed=false;
     snap.docChanges().forEach(ch=>{ if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) return;
       const id=ch.doc.id, key=`${c.tid}/${id}`, json=ch.doc.data().json; if(json===C.last[key]) return;
-      const mine=tenantParts(st)[id]; if(mine!==undefined&&J(mine)!==C.last[key]) return; // tengo cambios sin guardar: se fusionan al guardar
+      const mine=tenantParts(st)[id]; if(mine!==undefined&&bzCanPart(id,c.myRole)&&partDirty(c,id,mine)) return; // tengo cambios sin guardar: se fusionan al guardar
       let v; try{ v=JSON.parse(json); }catch(e){ return; } C.last[key]=json; applyPart(st,id,v); changed=true; });
     if(changed&&S.company===c) softRender(); },e=>console.warn('[nube] escucha',e.code||e.message));
 }
 { const _r=render; render=function(){ const out=_r.apply(this,arguments); try{ if(C.user&&!C.loading) watchState(); }catch(e){} return out; }; }
 window.addEventListener('pagehide',()=>{ try{ flushCloud(); }catch(e){} });
-window.addEventListener('beforeunload',e=>{ if(!C.user) return; const pend=S.companies.some(c=>{ const st=c.cloud&&STORE.get(c); return st&&Object.entries(tenantParts(st)).some(([id,v])=>C.last[`${c.tid}/${id}`]!==J(v)); }); if(pend){ flushCloud(); e.preventDefault(); e.returnValue=''; } });
+window.addEventListener('beforeunload',e=>{ if(!C.user) return; const pend=S.companies.some(c=>{ const st=c.cloud&&STORE.get(c); return st&&Object.entries(tenantParts(st)).some(([id,v])=>bzCanPart(id,c.myRole)&&partDirty(c,id,v)); }); if(pend){ flushCloud(); e.preventDefault(); e.returnValue=''; } });
 
 /* ---------- Pantallas de ingreso conectadas ---------- */
 if(CLOUD.on&&fbAuth){
@@ -370,9 +390,10 @@ if(CLOUD.on){
       $$('#layer .invite-row').forEach(r=>{const i=r.querySelector('input');const v=lowerEmail(i.value);i.style.borderColor='';if(!v)return;if(!emailOk(v)||S.members.some(m=>lowerEmail(m.email)===v)){bad=true;i.style.borderColor='var(--danger)'}else list.push({email:v,role:r.querySelector('select').value})});
       if(bad) return toast('Revisá los emails marcados: formato inválido o ya están en el equipo'); if(!list.length) return toast('Escribí al menos un email');
       e.currentTarget.classList.add('is-loading'); const c=S.company;
-      try{ const b=fbDb.batch(); list.forEach(x=>b.set(fbDb.doc(`invites/${x.email}__${c.tid}`),{email:x.email,tenantId:c.tid,tenantName:c.name,role:x.role,invitedBy:C.user.uid,invitedByName:S.user.name||C.user.email,createdAt:TS()})); await b.commit();
-        STORE.get(c).members=await loadMembers(c.tid,true); list.forEach(x=>logAct(`Invitaste a ${x.email} como ${x.role}`)); closeLayer(); render(); toast(list.length>1?`${list.length} invitaciones creadas`:`Invitación creada para ${list[0].email}`); }
-      catch(err){ e.currentTarget.classList.remove('is-loading'); toast(err.code==='permission-denied'?'No tenés permiso para invitar en esta empresa.':'No se pudo crear la invitación.'); } };
+      const btn=e.currentTarget;
+      try{ await cuentaPost('invitar',{tenantId:c.tid,invites:list},await C.user.getIdToken()); // el servidor controla el límite de usuarios del plan
+        STORE.get(c).members=await loadMembers(c.tid,true); list.forEach(x=>logAct(`Invitaste a ${x.email} como ${roleLabel(x.role)}`)); closeLayer(); render(); toast(list.length>1?`${list.length} invitaciones creadas`:`Invitación creada para ${list[0].email}`); }
+      catch(err){ btn.classList.remove('is-loading'); if(err.code==='PLAN_LIMIT'&&typeof bzUpgrade==='function') bzUpgrade(err.message); else toast(err.message||'No se pudo crear la invitación.'); } };
   };
   const _bConfig=bConfig;
   bConfig=function(tab){
@@ -381,7 +402,7 @@ if(CLOUD.on){
     const c=S.company, admin=['Dueño','Admin'].includes(c.myRole);
     $$('[data-role]').forEach(s=>{ const m=S.members[+s.dataset.role]; if(!admin){ s.disabled=true; return; }
       s.onchange=async()=>{ try{ if(m.inviteId) await fbDb.doc(`invites/${m.inviteId}`).update({role:s.value}); else await fbDb.doc(`tenants/${c.tid}/members/${m.uid}`).update({role:s.value});
-        m.role=s.value; toast(`${m.email} ahora es ${m.role}`); }catch(e){ s.value=m.role; toast('No se pudo cambiar el rol'); } }; });
+        m.role=s.value; toast(`${m.email} ahora es ${roleLabel(m.role)}`); }catch(e){ s.value=m.role; toast('No se pudo cambiar el rol'); } }; });
     $$('[data-mm]').forEach(b=>{ const m=S.members[+b.dataset.mm]; if(!admin){ b.remove(); return; }
       b.onclick=()=>{ modal(m.inviteId?'¿Cancelar la invitación?':'¿Quitar del equipo?',`<p>${m.inviteId?`La invitación para <b>${esc(m.email)}</b> deja de valer.`:`<b>${esc(m.name||m.email)}</b> deja de tener acceso a ${esc(c.name)}.`}</p>`,`<button class="btn" data-close>Volver</button><button class="btn btn-danger" id="mok">${m.inviteId?'Cancelar invitación':'Quitar'}</button>`);
         $('#mok').onclick=async()=>{ try{ if(m.inviteId) await fbDb.doc(`invites/${m.inviteId}`).delete(); else await fbDb.doc(`tenants/${c.tid}/members/${m.uid}`).delete(); STORE.get(c).members=await loadMembers(c.tid,true); closeLayer(); render(); toast('Listo'); }catch(e){ toast('No se pudo completar'); } }; }; });

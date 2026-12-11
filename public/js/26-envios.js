@@ -13,7 +13,7 @@ function envListen(){
   C.unsub.push(()=>{ if(ENV.unsub){ ENV.unsub(); ENV.unsub=null; ENV.tid=null; } });
 }
 function envRefresh(){ if(!/^#\/app\/automatizaciones/.test(location.hash)) return; if($('#layer').children.length){ if(typeof AU!=='undefined') AU.dirty=true; return; } render(); }
-const envAdmin=()=>['Dueño','Admin'].includes((S.company||{}).myRole);
+const envAdmin=()=>bzCan('mailEnviar'); // Dueño, Admin o Responsable de Marketing (tabla de roles en 1-base.js)
 const envPost=b=>lcPost(b);
 const envDateTime=ms=>new Date(ms).toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const ENV_ST={scheduled:['Programado','badge-brand'],sending:['Enviando','badge-warn'],sent:['Enviado','badge-ok'],cancelled:['Cancelado','badge-err']};
@@ -46,7 +46,7 @@ function envForm(ids,segName){
         <input class="input" type="datetime-local" id="envat" hidden aria-label="Día y hora del envío"></div>
       <p class="small muted" id="envwhenhint" hidden>Los envíos programados salen en la vuelta de cada hora (a las y cuarto), entre las 8 y las 21.</p>
       <div id="envsendmsg" class="small"></div>
-      ${envAdmin()?'':'<p class="small muted">Solo Dueño o Admin pueden enviar. Podés armarlo, mandarte la prueba y avisarles.</p>'}
+      ${envAdmin()?'':'<p class="small muted">Solo Dueño, Admin o Responsable de Marketing pueden enviar. Podés armarlo, mandarte la prueba y avisarles.</p>'}
     </section>`,
     `<button class="btn" data-close>Cancelar</button>${envAdmin()?`<button class="btn btn-primary" id="envsend" disabled>Enviar</button>`:''}`);
   const draft=()=>({ subject:$('#envsub').value.trim(), body:$('#envbody').value.trim(), fromName:$('#envfrom').value.trim(), replyTo:$('#envreply').value.trim(), campaign:$('#envcamp').value,

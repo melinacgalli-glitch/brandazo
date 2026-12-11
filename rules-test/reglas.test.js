@@ -61,10 +61,10 @@ test('"mis empresas" solo devuelve mis membresías', async () => {
 
 test('miembros guardan los datos de su empresa (con límites)', async () => {
   const d = db(ventas);
-  await assertSucceeds(setDoc(doc(d, 'tenants/cafelito/state/m_contents'), { json: '[]', updatedAt: serverTimestamp(), by: 'u-ventas' }));
-  await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_x'), { json: '[]', updatedAt: serverTimestamp(), by: 'u-dueno' }));
-  await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_x'), { json: [], updatedAt: serverTimestamp(), by: 'u-ventas' }));
-  await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_x'), { json: '[]', otro: 1, updatedAt: serverTimestamp(), by: 'u-ventas' }));
+  await assertSucceeds(setDoc(doc(d, 'tenants/cafelito/state/m_plans'), { json: '[]', updatedAt: serverTimestamp(), by: 'u-ventas' }));
+  await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_plans'), { json: '[]', updatedAt: serverTimestamp(), by: 'u-dueno' }));
+  await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_plans'), { json: [], updatedAt: serverTimestamp(), by: 'u-ventas' }));
+  await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_plans'), { json: '[]', otro: 1, updatedAt: serverTimestamp(), by: 'u-ventas' }));
 });
 
 test('invitación: solo con email verificado y con el rol de la invitación', async () => {
@@ -82,7 +82,9 @@ test('nadie se agrega como Dueño de una empresa ajena', async () => {
 
 test('invitar y cambiar roles: solo Dueño/Admin y nunca como Dueño', async () => {
   const ok = { email: 'x@cafelito.test', tenantId: 'cafelito', tenantName: 'Cafelito', role: 'Ventas', invitedBy: 'u-dueno', createdAt: serverTimestamp() };
-  await assertSucceeds(setDoc(doc(db(dueno), 'invites/x@cafelito.test__cafelito'), ok));
+  // Las invitaciones las crea el servidor (controla el límite de usuarios del plan): desde el navegador, nadie
+  await assertFails(setDoc(doc(db(dueno), 'invites/x@cafelito.test__cafelito'), ok));
+  await assertSucceeds(updateDoc(doc(db(dueno), 'invites/nueva@cafelito.test__cafelito'), { role: 'Contenido' }));
   await assertFails(setDoc(doc(db(dueno), 'invites/y@cafelito.test__cafelito'), { ...ok, email: 'y@cafelito.test', role: 'Dueño' }));
   await assertFails(setDoc(doc(db(dueno), 'invites/otro-id'), { ...ok, email: 'z@cafelito.test' }));
   await assertFails(setDoc(doc(db(ventas), 'invites/w@cafelito.test__cafelito'), { ...ok, email: 'w@cafelito.test', invitedBy: 'u-ventas' }));
@@ -218,4 +220,37 @@ test('fechas bloqueadas: solo Dueño/Admin, en la configuración del tablero', a
   await assertSucceeds(setDoc(doc(db(dueno), 'tenants/cafelito/settings/cafelito-eventos'), { ...base, blockedDates: [{ date: '2026-12-24', note: 'Nochebuena' }] }));
   await assertFails(setDoc(doc(db(ventas), 'tenants/cafelito/settings/cafelito-eventos'), { ...base, blockedDates: [] }));
   await assertFails(setDoc(doc(db(dueno), 'tenants/cafelito/settings/cafelito-eventos'), { ...base, blockedDates: 'no-es-lista' }));
+});
+
+/* ---------- Roles (11/12/2026): quién escribe cada parte y quién ve el CRM ---------- */
+const P5 = { Admin: { uid: 'u-adm', email: 'adm@cafelito.test', email_verified: true }, Marketing: { uid: 'u-mkt', email: 'mkt@cafelito.test', email_verified: true },
+  Contenido: { uid: 'u-cont', email: 'cont@cafelito.test', email_verified: true }, Atención: { uid: 'u-ate', email: 'ate@cafelito.test', email_verified: true } };
+const seedRoles = () => env.withSecurityRulesDisabled(async ctx => { const a = ctx.firestore();
+  for (const [role, u] of Object.entries(P5)) await setDoc(doc(a, `tenants/cafelito/members/${u.uid}`), { uid: u.uid, email: u.email, role }); });
+const who = r => r === 'Dueño' ? dueno : r === 'Ventas' ? ventas : P5[r];
+const save = (r, part) => setDoc(doc(db(who(r)), `tenants/cafelito/state/${part}`), { json: '[]', updatedAt: serverTimestamp(), by: who(r).uid });
+test('roles: cada parte de los datos la guardan solo los roles que corresponden', async () => {
+  await seedRoles();
+  const R = require('../functions/src/roles');
+  for (const part of ['base', 'log', 'x', 'm_segments', 'm_objectives', 'm_campaigns', 'm_contents', 'm_kits', 'm_approvals', 'm_plans', 'm_waNumber', 'm_inventado'])
+    for (const r of R.ROLES) { const ok = R.canWritePart(r, part);
+      await (ok ? assertSucceeds : assertFails)(save(r, part)).catch(e => { throw new Error(`${r} ${ok ? 'debería' : 'no debería'} poder guardar ${part}: ${e.message}`); }); }
+  // Leer: todo el equipo, también quien no puede escribir
+  await assertSucceeds(getDocs(collection(db(P5.Contenido), 'tenants/cafelito/state')));
+});
+test('roles: Creador/a de contenido no ve el CRM; el resto sí', async () => {
+  await seedRoles();
+  for (const c of ['contacts/c1', 'opportunities/op1']) { await assertFails(getDoc(doc(db(P5.Contenido), `tenants/cafelito/${c}`))); await assertSucceeds(getDoc(doc(db(P5.Marketing), `tenants/cafelito/${c}`))); }
+  for (const col of ['orders', 'tasks', 'mailings', 'cwReservations', 'subscriptions', 'activities']) await assertFails(getDocs(collection(db(P5.Contenido), `tenants/cafelito/${col}`)));
+  await assertFails(updateDoc(doc(db(P5.Contenido), 'tenants/cafelito/opportunities/op1'), { stage: 'contactado', nextFollowUpAt: Timestamp.now(), updatedAt: serverTimestamp() }));
+  // Sigue viendo los datos de la empresa y las redes
+  await assertSucceeds(getDoc(doc(db(P5.Contenido), 'tenants/cafelito')));
+  await assertSucceeds(getDocs(collection(db(P5.Contenido), 'tenants/cafelito/social')));
+});
+test('roles: Responsable de Marketing asigna las cuentas de redes; Ventas no', async () => {
+  await seedRoles();
+  const v = { brandByAccount: { ig1: 'Cafelito' }, updatedAt: serverTimestamp(), updatedBy: 'x' };
+  await assertSucceeds(setDoc(doc(db(P5.Marketing), 'tenants/cafelito/settings/social'), v));
+  await assertFails(setDoc(doc(db(ventas), 'tenants/cafelito/settings/social'), v));
+  await assertFails(setDoc(doc(db(P5.Contenido), 'tenants/cafelito/settings/social'), v));
 });

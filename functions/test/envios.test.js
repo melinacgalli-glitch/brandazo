@@ -28,10 +28,10 @@ test('a quién le llega: solo quienes aceptaron promociones y tienen email', asy
   assert.deepStrictEqual(r.body.ok.map(p => p.id).sort(), ['ana', 'dani']);
   assert.strictEqual(r.body.noConsent.length, 1); assert.strictEqual(r.body.noEmail.length, 1); assert.strictEqual(r.body.unsub.length, 1); assert.strictEqual(r.body.missing.length, 1);
 });
-test('sin prueba no se envía; Marketing no puede enviar; datos inválidos, rechazados', async () => {
+test('sin prueba no se envía; Ventas no puede enviar (Responsable de Marketing sí); datos inválidos, rechazados', async () => {
   let r = await handleMailing({ kind: 'mail-send', draft: DRAFT, contactIds: ['dani'], requestId: 'envio-0001' }, ctx(mailer(), NOW));
   assert.strictEqual(r.status, 409); assert.strictEqual(r.body.error.code, 'NEEDS_TEST');
-  r = await handleMailing({ kind: 'mail-send', draft: DRAFT, contactIds: ['dani'], requestId: 'envio-0001' }, ctx(mailer(), NOW, 'Marketing')); assert.strictEqual(r.status, 403);
+  r = await handleMailing({ kind: 'mail-send', draft: DRAFT, contactIds: ['dani'], requestId: 'envio-0001' }, ctx(mailer(), NOW, 'Ventas')); assert.strictEqual(r.status, 403);
   r = await handleMailing({ kind: 'mail-test', draft: { ...DRAFT, subject: '', gift: { on: true, pct: 0, expires: '2020-01-01' } } }, ctx(mailer(), NOW));
   assert.strictEqual(r.status, 422); assert.deepStrictEqual(r.body.error.details.map(d => d.field).sort(), ['gift.expires', 'gift.pct', 'subject']);
 });

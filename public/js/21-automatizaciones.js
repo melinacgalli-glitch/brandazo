@@ -28,7 +28,7 @@ function vAutoCloud(){
   auListen();
   const head=pageHead('Automatizaciones','Mails y acciones que se hacen solos, con resultados medibles.',`<button class="btn" data-aucoupon>${ic('tag')} Canjear código</button>`);
   if(AU.loaded!==7) return head+`<div class="card empty"><p class="muted">Cargando…</p></div>`;
-  const c=auCfg(), admin=['Dueño','Admin'].includes((S.company||{}).myRole), today=auToday();
+  const c=auCfg(), admin=bzCan('autoCfg'), today=auToday();
   const sent=AU.sends.filter(s=>!s.skipped), noMail=AU.sends.filter(s=>s.skipped==='sin email').length;
   const mine=AU.coupons.filter(x=>x.automation==='primera-compra'), used=mine.filter(x=>x.status==='used'), sales=used.reduce((a,x)=>a+(x.saleAmountMinor||0),0);
   const rate=sent.length?Math.round(used.length/sent.length*100):null;
@@ -40,7 +40,7 @@ function vAutoCloud(){
      <span class="badge ${c.enabled?'badge-ok':''}">${c.enabled?'Activa':'Apagada'}</span></div>
     <p class="small" style="margin:8px 0 12px">Le llega a cada persona <b>una sola vez</b>, después de su primera compra en la tienda (si no se canceló), con su nombre y un código para usar en el local o en la web. Sale como <b>${esc(c.fromName)}</b>${c.replyTo?` y las respuestas llegan a <b>${esc(c.replyTo)}</b>`:''}.${c.since?` Cuenta las compras retiradas desde el ${auDate(c.since)}.`:''}</p>
     <div class="stat-grid">${st('Mails enviados',sent.length,noMail?`${noMail} sin email, no se pudo`:'','st-info')}${st('Códigos usados',used.length,rate==null?'todavía ninguno':`${rate}% de los enviados`,'st-ok')}${st('Ventas con código',used.length?evMoney(sales):'<span class="muted">$ 0</span>','lo que se cargó al canjear','st-ok')}${st('Vigentes',mine.filter(x=>x.status!=='used'&&x.expires>=today).length,'códigos sin usar','st-warn')}</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${admin?`<button class="btn ${c.enabled?'':'btn-primary'}" data-autoggle>${c.enabled?'Apagar':'Activar'}</button><button class="btn" data-auedit>${ic('edit')} Editar el mail</button>`:''}<button class="btn" data-autest>${ic('mail')} Mandarme una prueba</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${admin?`<button class="btn ${c.enabled?'':'btn-primary'}" data-autoggle>${c.enabled?'Apagar':'Activar'}</button><button class="btn" data-auedit>${ic('edit')} Editar el mail</button>`:''}${bzCan('autoPrueba')?`<button class="btn" data-autest>${ic('mail')} Mandarme una prueba</button>`:''}</div>
     ${admin?'':'<p class="small muted" style="margin-top:8px">Solo Dueño o Admin pueden cambiarla.</p>'}</section>
    <section class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Enviados</h3>${rows?`<div class="sh-list">${rows}</div>`:'<p class="small muted">Todavía no se envió ninguno.</p>'}</section>
    <p class="small muted" style="margin-top:16px">El editor de flujos visuales todavía no está disponible para enviar de verdad. Si necesitás otra automatización, pedila y la armamos.</p>`;

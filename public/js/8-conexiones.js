@@ -12,7 +12,7 @@ const cxNum=n=>n==null?'<span class="muted">Sin datos</span>':Number(n).toLocale
 const cxMoney=(m,cur)=>m==null?'<span class="muted">Sin datos</span>':(m/100).toLocaleString('es-AR',{style:'currency',currency:cur||'ARS',maximumFractionDigits:0});
 const cxWhen=t=>{ const d=t&&t.toDate?t.toDate():null; return d?d.toLocaleString('es-AR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—'; };
 const cxDay=s=>{ if(!s) return '—'; const d=new Date(s); return isNaN(d)?String(s).slice(0,10):d.toLocaleDateString('es-AR',{day:'numeric',month:'short'}); };
-const cxAdmin=()=>S.company&&['Dueño','Admin'].includes(S.company.myRole);
+const cxAdmin=()=>S.company&&bzCan('redes'); // Dueño, Admin o Responsable de Marketing
 
 function cxListen(){
   const c=S.company; if(!c||!c.cloud||!fbDb) return;
@@ -32,7 +32,7 @@ async function cxCall(provider,action){
   const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error((j.error&&j.error.message)||'No se pudo completar.'); return j;
 }
 async function cxConnect(provider,btn){
-  if(!cxAdmin()) return toast('Solo el Dueño o un Admin pueden conectar cuentas');
+  if(!cxAdmin()) return toast('Solo Dueño, Admin o Responsable de Marketing pueden conectar cuentas');
   if(btn) btn.classList.add('is-loading');
   try{ const j=await cxCall(provider,'start'); location.href=j.url; }
   catch(e){ if(btn) btn.classList.remove('is-loading'); toast(e.message); }
@@ -64,7 +64,7 @@ function vRedesNube(){
   const acts=!admin?'':conn?`<button class="btn" id="cxsync">${ic('refresh')} Actualizar ahora</button><button class="btn" id="cxre">Volver a conectar</button><button class="btn btn-ghost" id="cxdis">Desconectar</button>`:`<button class="btn btn-primary" id="cxconn">${ic('plug')} Conectar Instagram y Facebook</button>`;
   const head=pageHead('Redes sociales','Instagram y Facebook, con datos reales. Se actualiza solo todos los días a las 6.',`${brandScope()}${acts}`);
   if(!CX.loaded.conn||!CX.loaded.social) return head+`<div class="card empty"><p class="muted">Cargando…</p></div>`;
-  if(!conn&&!CX.social.length) return head+cxNotConfigured('meta')+`<div class="card empty"><div class="eico">${ic('plug')}</div><h3>Conectá Instagram y Facebook</h3><p class="muted small" style="max-width:520px">Vas a ir a Facebook para elegir las páginas y la cuenta profesional de Instagram que querés traer. Brandazo solo <b>lee</b>: seguidores, publicaciones, me gusta, comentarios y alcance. No publica nada.</p>${admin?`<button class="btn btn-primary" data-cxconn>${ic('plug')} Conectar Instagram y Facebook</button>`:'<p class="small muted">Pedile al Dueño o a un Admin que conecte las cuentas.</p>'}</div>`;
+  if(!conn&&!CX.social.length) return head+cxNotConfigured('meta')+`<div class="card empty"><div class="eico">${ic('plug')}</div><h3>Conectá Instagram y Facebook</h3><p class="muted small" style="max-width:520px">Vas a ir a Facebook para elegir las páginas y la cuenta profesional de Instagram que querés traer. Brandazo solo <b>lee</b>: seguidores, publicaciones, me gusta, comentarios y alcance. No publica nada.</p>${admin?`<button class="btn btn-primary" data-cxconn>${ic('plug')} Conectar Instagram y Facebook</button>`:'<p class="small muted">Pedile al Dueño, a un Admin o a Responsable de Marketing que conecte las cuentas.</p>'}</div>`;
   const b=curBrand(), inScope=a=>!b||CX.map[a.key]===b.name;
   const accs=CX.social.filter(inScope).sort((x,y)=>(x.net+x.name).localeCompare(y.net+y.name));
   const posts=accs.flatMap(a=>(a.posts||[]).map(p=>({...p,net:a.net,acc:a.username?'@'+a.username:a.name}))).sort((x,y)=>String(y.at).localeCompare(String(x.at))).slice(0,20);

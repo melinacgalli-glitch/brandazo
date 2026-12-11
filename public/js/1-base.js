@@ -48,7 +48,30 @@ const LOGO_COLOR=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 347 76" w
 
 /* ===================== Estado ===================== */
 const COLORS=['#FF2D87','#0E0E10','#1E9BD7','#7C4DFF','#0E7A4F','#E8590C','#D4A20B'];
-const ROLES=['Dueño','Admin','Marketing','Ventas','Atención'];
+const ROLES=['Dueño','Admin','Marketing','Contenido','Ventas','Atención'];
+/* Roles y permisos (11/12/2026). La misma tabla está en functions/src/roles.js (la controla functions/test/roles.test.js),
+   firestore.rules y storage.rules. 'Marketing' se muestra «Responsable de Marketing»; 'Contenido', «Creador/a de contenido». */
+const BZ_RLABEL={'Dueño':'Dueño','Admin':'Admin','Marketing':'Responsable de Marketing','Contenido':'Creador/a de contenido','Ventas':'Ventas','Atención':'Atención'};
+const BZ_CAN={
+  estrategia:['Dueño','Admin','Marketing'], contenidos:['Dueño','Admin','Marketing','Contenido'], aprobar:['Dueño','Admin','Marketing'],
+  crm:['Dueño','Admin','Marketing','Ventas','Atención'], vender:['Dueño','Admin','Ventas','Atención'], ventaEstado:['Dueño','Admin','Ventas'],
+  catalogo:['Dueño','Admin','Ventas'], salas:['Dueño','Admin','Ventas','Atención'], salasBloqueo:['Dueño','Admin'],
+  mailArmar:['Dueño','Admin','Marketing','Ventas'], mailEnviar:['Dueño','Admin','Marketing'], autoCfg:['Dueño','Admin'], autoPrueba:['Dueño','Admin','Marketing'],
+  redes:['Dueño','Admin','Marketing'], equipo:['Dueño','Admin'], empresa:['Dueño','Admin']
+};
+const BZ_PARTS={
+  base:'empresa', log:'*', x:'crm', m_segments:'crm',
+  m_objectives:'estrategia', m_kpis:'estrategia', m_personas:'estrategia', m_positioning:'estrategia', m_mainBrand:'estrategia',
+  m_plan:'estrategia', m_budget:'estrategia', m_funnels:'estrategia', m_campaigns:'estrategia', m_accounts:'estrategia',
+  m_contents:'contenidos', m_editorialPlans:'contenidos', m_edV:'contenidos', m_kits:'contenidos',
+  m_approvals:'aprobar',
+  m_plans:'catalogo', m_courses:'catalogo', m_services:'catalogo', m_waNumber:'catalogo'
+};
+const roleLabel=r=>BZ_RLABEL[r]||r||'';
+/* En la nube manda el rol real de la persona; en el prototipo local y la demo, Dueño (puede todo) */
+const bzRole=()=>S.company&&S.company.cloud?(S.company.myRole||''):'Dueño';
+const bzCan=(cap,role)=>(BZ_CAN[cap]||[]).includes(role||bzRole());
+const bzCanPart=(id,role)=>{ const c=BZ_PARTS[id]||'empresa'; return c==='*'?ROLES.includes(role||bzRole()):bzCan(c,role); };
 const S={
   user:{name:'',email:'',role:'',type:''},
   company:null, companies:[],
@@ -104,7 +127,7 @@ function seedIfEmpty(){
   D().plan='Agencia · prueba'; if(typeof loadDemo==='function') loadDemo();
   notify('Bienvenida a Brandazo','Completá la configuración para activar tus módulos.');
 }
-function logAct(t){S.activity.unshift({t,when:'Recién'})}
+function logAct(t){S.activity.unshift({t,when:'Recién'})} /* en la nube se guarda en la parte «log», que escribe todo el equipo */
 function notify(title,body){S.notifs.unshift({title,body,when:'Recién',unread:true})}
 const initials=s=>(s||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -299,10 +322,16 @@ function vOnboarding(n){
     <div class="ck ${S.members.length>1?'done':''}"><span class="st">${S.members.length>1?ic('check'):''}</span><span class="ck-t" style="text-decoration:none;color:var(--ink)">${S.members.length>1?`${S.members.length-1} invitación(es) enviada(s)`:'Equipo: lo podés invitar después'}</span></div></div>
    <p class="small muted" style="margin-top:16px">Tip: en cualquier pantalla, escribí <span class="slash">/</span> para crear, buscar o pedirle algo a la IA.</p>`,false);
 }
-const inviteRow=(email,role)=>`<div class="invite-row"><input class="input" type="email" placeholder="nombre@empresa.com" value="${esc(email)}" aria-label="Email"><select class="select" aria-label="Rol">${ROLES.slice(1).map(r=>`<option ${r===role?'selected':''}>${r}</option>`).join('')}</select><button type="button" class="icon-btn" aria-label="Quitar" data-rm>${ic('x')}</button></div>`;
+const inviteRow=(email,role)=>`<div class="invite-row"><input class="input" type="email" placeholder="nombre@empresa.com" value="${esc(email)}" aria-label="Email"><select class="select" aria-label="Rol">${ROLES.slice(1).map(r=>`<option value="${r}" ${r===role?'selected':''}>${roleLabel(r)}</option>`).join('')}</select><button type="button" class="icon-btn" aria-label="Quitar" data-rm>${ic('x')}</button></div>`;
+/* Qué puede hacer cada rol: el mismo texto al invitar y en Configuración → Roles (lo controla el servidor) */
+const ROLE_DESC=[['Dueño','Todo. No se le puede cambiar el rol ni quitar del equipo.'],
+  ['Admin','Todo: invita al equipo y cambia roles, datos de la empresa y unidades, automatizaciones, bloqueo de horarios.'],
+  ['Marketing','Edita estrategia, campañas y contenidos, y aprueba contenidos (nunca los propios). Conecta redes, arma y envía mails. Ve el CRM y carga contactos; no carga ventas.'],
+  ['Contenido','Crea y planifica contenidos, los presenta para aprobar y programa lo aprobado. Edita el kit de marca. Ve estrategia y campañas sin cambiarlas. No ve el CRM.'],
+  ['Ventas','CRM completo: carga ventas, cotizaciones y reservas, gana cotizaciones, cambia el estado de una venta y los precios del catálogo. Arma envíos de mail. Ve estrategia y contenidos.'],
+  ['Atención','Atiende contactos, carga ventas y reservas. No cancela ventas ni gana cotizaciones. Ve estrategia y contenidos.']];
 function roleSummary(){ return `<div class="table-wrap" style="margin-top:12px"><table class="t"><thead><tr><th>Rol</th><th>Puede</th></tr></thead><tbody>
- <tr><td><b>Admin</b></td><td class="small">Todo, salvo facturación y borrar la empresa.</td></tr><tr><td><b>Marketing</b></td><td class="small">Estrategia, contenidos, campañas y redes. Ve el CRM.</td></tr>
- <tr><td><b>Ventas</b></td><td class="small">CRM, pipeline y conversaciones con clientes.</td></tr><tr><td><b>Atención</b></td><td class="small">Inbox y contactos asignados.</td></tr></tbody></table></div>`; }
+ ${ROLE_DESC.slice(1).map(([r,d])=>`<tr><td><b>${roleLabel(r)}</b></td><td class="small">${d}</td></tr>`).join('')}</tbody></table></div>`; }
 function bOnboarding(n){
   n=+n||1; const f=$('#f');
   const next=()=>{ S.onboard.step=n+1; go('#/onboarding/'+(n+1)); };
@@ -508,15 +537,18 @@ function cfgUsuarios(){
   return `<div class="page-head" style="margin-bottom:16px"><p class="muted">${S.members.length} persona${S.members.length>1?'s':''} en ${esc(S.company.name)}</p><button class="btn btn-primary" id="ninv">${ic('plus')} Invitar</button></div>
   <div class="table-wrap"><table class="t"><thead><tr><th>Persona</th><th>Rol</th><th class="hide-m">Estado</th><th><span class="sr">Acciones</span></th></tr></thead><tbody>
   ${S.members.map((m,i)=>`<tr><td><div class="person"><span class="avatar">${initials(m.name||m.email)}</span><div><b>${esc(m.name||m.email.split('@')[0])}</b><div class="small muted">${esc(m.email)}</div></div></div></td>
-  <td>${m.role==='Dueño'?`<span class="tooltip" tabindex="0"><span class="badge">${ic('lock')} Dueño</span><span role="tooltip">Para cambiarlo, transferí la propiedad</span></span>`:`<select class="select" style="height:32px;width:140px" data-role="${i}" aria-label="Rol de ${esc(m.email)}">${ROLES.slice(1).map(r=>`<option ${r===m.role?'selected':''}>${r}</option>`).join('')}</select>`}</td>
+  <td>${m.role==='Dueño'?`<span class="tooltip" tabindex="0"><span class="badge">${ic('lock')} Dueño</span><span role="tooltip">Para cambiarlo, transferí la propiedad</span></span>`:`<select class="select" style="height:32px;width:210px;max-width:100%" data-role="${i}" aria-label="Rol de ${esc(m.email)}">${ROLES.slice(1).map(r=>`<option value="${r}" ${r===m.role?'selected':''}>${roleLabel(r)}</option>`).join('')}</select>`}</td>
   <td class="hide-m">${m.status==='Activo'?'<span class="badge badge-ok">Activo</span>':'<span class="badge badge-warn">Invitación pendiente</span>'}</td>
   <td style="text-align:right">${m.role==='Dueño'?'':`<button class="icon-btn" data-mm="${i}" aria-label="Más acciones">${ic('more')}</button>`}</td></tr>`).join('')}</tbody></table></div>`; }
-const PERMS=[['Facturación y plan',[1,0,0,0,0]],['Usuarios, roles e integraciones',[1,1,0,0,0]],['Estrategia, contenidos y campañas',[1,1,1,0,0]],['CRM: contactos y leads',[1,1,1,1,1]],['Pipeline y oportunidades',[1,1,0,1,0]],['Inbox, email y WhatsApp',[1,1,1,1,1]],['Automatizaciones',[1,1,1,0,0]],['Métricas',[1,1,1,1,0]]];
+const PERMS=[['Ver todo lo que hay en la empresa','*'],['Estrategia y campañas: editar','estrategia'],['Contenidos y kit de marca: crear y editar','contenidos'],['Aprobar contenidos','aprobar'],['Redes: conectar','redes'],['CRM: ver y cargar contactos','crm'],['Cargar ventas y reservas','vender'],['Estado de ventas, ganar cotizaciones','ventaEstado'],['Precios del catálogo','catalogo'],['Envíos de mail: armar','mailArmar'],['Envíos de mail: enviar','mailEnviar'],['Automatizaciones: configurar','autoCfg'],['Equipo, empresa y unidades','equipo']];
 function cfgRoles(){ S.rolesReviewed=true;
-  return `<div class="page-head" style="margin-bottom:16px"><p class="muted" style="max-width:640px">Los roles base cubren la mayoría de los equipos. Para algo a medida, creá un rol nuevo partiendo de uno existente.</p><button class="btn" id="nrole">${ic('plus')} Crear rol</button></div>
-  <div class="table-wrap"><table class="t perm"><thead><tr><th>Permiso</th>${ROLES.map(r=>`<th>${r}</th>`).join('')}</tr></thead><tbody>
-  ${PERMS.map(([p,v])=>`<tr><td>${p}</td>${v.map(x=>`<td>${x?`<span class="yes" title="Permitido">${ic('check')}</span><span class="sr">Sí</span>`:`<span class="no" aria-hidden="true">—</span><span class="sr">No</span>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-  <p class="small muted" style="margin-top:12px">Los permisos se pueden limitar por marca: por ejemplo, Marketing solo para "${esc(S.brands[0]?.name||'una marca')}".</p>`; }
+  const cell=x=>x?`<span class="yes" title="Permitido">${ic('check')}</span><span class="sr">Sí</span>`:`<span class="no" aria-hidden="true">—</span><span class="sr">No</span>`;
+  const rows=PERMS.map(([p,k])=>[p,ROLES.map(r=>k==='*'||bzCan(k,r))]);
+  return `<p class="muted" style="max-width:680px;margin-bottom:16px">Esto puede hacer cada rol. Lo controla el servidor: aunque alguien lo intente por fuera de la pantalla, no puede.</p>
+  <div class="bz-roles">${ROLE_DESC.map(([r,d])=>`<section class="card"><h3 style="margin-bottom:6px">${roleLabel(r)}</h3><p class="small">${d}</p></section>`).join('')}</div>
+  <div class="table-wrap" style="margin-top:16px"><table class="t perm"><thead><tr><th>Permiso</th>${ROLES.map(r=>`<th>${roleLabel(r)}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map(([p,v])=>`<tr><td>${p}${p.startsWith('Ver todo')?' <span class="small muted">(Creador/a de contenido: sin CRM)</span>':''}</td>${v.map(cell).join('')}</tr>`).join('')}</tbody></table></div>
+  <div class="alert alert-info" style="margin-top:16px">${ic('info')}<div><b>Próximamente:</b> roles a medida y permisos por unidad de negocio.</div></div>`; }
 function cfgPrefs(){
   return `<div class="grid g-dash"><section class="card span-8"><h3>Preferencias</h3>
    <div class="settings-row"><div><b>Idioma</b><div class="small muted">Textos de la plataforma y emails</div></div><select class="select" style="width:200px"><option>Español (Argentina)</option><option>Español (Latinoamérica)</option><option>English</option><option>Português</option></select></div>

@@ -7,6 +7,10 @@ service firebase.storage {
       return request.auth != null
         && firestore.exists(/databases/(default)/documents/tenants/$(t)/members/$(request.auth.uid));
     }
+    // Roles que crean contenidos y kit de marca (la misma tabla está en functions/src/roles.js)
+    function creator(t) {
+      return member(t) && firestore.get(/databases/(default)/documents/tenants/$(t)/members/$(request.auth.uid)).data.role in ['Dueño', 'Admin', 'Marketing', 'Contenido'];
+    }
     function okType() {
       return request.resource.contentType.matches('image/.*|video/.*|font/.*|text/plain|application/pdf|application/zip|application/x-zip-compressed|application/postscript|application/octet-stream|application/msword|application/vnd\\.ms-.*|application/vnd\\.openxmlformats-officedocument\\..*|application/vnd\\.oasis\\.opendocument\\..*|application/x-font-.*|application/font-.*');
     }
@@ -14,15 +18,15 @@ service firebase.storage {
     // Logos y biblioteca de cada marca
     match /tenants/{t}/marcas/{marca}/{archivo} {
       allow read: if member(t);
-      allow create, update: if member(t) && request.resource.size < 25 * 1024 * 1024 && okType();
-      allow delete: if member(t);
+      allow create, update: if creator(t) && request.resource.size < 25 * 1024 * 1024 && okType();
+      allow delete: if creator(t);
     }
 
-    // Archivos de cada contenido (imágenes, videos, documentos): los miembros los ven, suben y borran
+    // Archivos de cada contenido (imágenes, videos, documentos): los ve el equipo; suben y borran quienes crean contenidos
     match /tenants/{t}/contenidos/{contenido}/{archivo} {
       allow read: if member(t);
-      allow create, update: if member(t) && request.resource.size < 100 * 1024 * 1024 && okType();
-      allow delete: if member(t);
+      allow create, update: if creator(t) && request.resource.size < 100 * 1024 * 1024 && okType();
+      allow delete: if creator(t);
     }
 
     // Logo de la empresa: lo ven los miembros, lo cambian Dueño o Admin

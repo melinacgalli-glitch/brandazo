@@ -207,3 +207,22 @@ _Última actualización: 2026-12-11_
 - **Mail de primera compra:** solo a quien aceptó promociones (antes también a quien no había respondido) y con link de baja y encabezado `List-Unsubscribe`. En Cafelito hoy: 5 contactos aceptaron, 10 rechazaron y 5 no respondieron (a esos 5 ya no les llega).
 - **Procesos programados:** un error en una empresa no corta a las demás; ids con «/» y fechas mal cargadas ya no los rompen.
 - **Landing:** dice la prueba de 14 días y que las conexiones con la web las hacemos nosotros.
+
+## 2026-12-11 · Roles y permisos: Responsable de Marketing aprueba, Creador/a de contenido crea (v1.21.0)
+Pedido de Melina («Content Creator sube contenidos y planifica, y Responsable de Marketing aprueba»), revisado por el Product Owner y aprobado por Melina con las 5 recomendaciones.
+- **Roles guardados:** `Dueño`, `Admin`, `Marketing` (se muestra «Responsable de Marketing»; no se renombró en los datos para no invalidar invitaciones ni miembros), `Contenido` (nuevo: «Creador/a de contenido»), `Ventas`, `Atención`.
+- **Una sola tabla de permisos** en `functions/src/roles.js` (servidor) y `public/js/1-base.js` (`BZ_CAN`, `BZ_PARTS`), repetida en `firestore.rules` (`stateWriters`, `canCRM`) y `storage.rules` (`creator`). `functions/test/roles.test.js` controla que sean iguales.
+- **Quién guarda cada parte de `tenants/{t}/state/{parte}`** (leer: todo el equipo):
+  - `base` (empresa, unidades, integraciones): Dueño, Admin. La actividad salió de `base` a la parte nueva `log`, que escribe todo el equipo.
+  - Estrategia y campañas (`m_objectives`, `m_kpis`, `m_personas`, `m_positioning`, `m_mainBrand`, `m_plan`, `m_budget`, `m_funnels`, `m_campaigns`, `m_accounts`): Dueño, Admin, Responsable de Marketing.
+  - Contenidos y kit de marca (`m_contents`, `m_editorialPlans`, `m_edV`, `m_kits`): los anteriores + Creador/a de contenido.
+  - Registro de aprobaciones (`m_approvals`): Dueño, Admin, Responsable de Marketing.
+  - Catálogo de precios (`m_plans`, `m_courses`, `m_services`, `m_waNumber`): Dueño, Admin, Ventas.
+  - CRM del prototipo y segmentos (`x`, `m_segments`): todos menos Creador/a de contenido. Cualquier otra parte: Dueño, Admin.
+- **Aprobación de piezas que se cumple de verdad:** un contenido «Aprobado», «Programado» o «Publicado» solo se muestra así si el registro de aprobaciones tiene una aprobación para la **huella** de esa versión (título, canal, unidad, formato, texto, hashtags, llamado a la acción y archivos; no la fecha ni el responsable). Si alguien la cambia, vuelve sola a «En revisión». Las ideas de una planificación, igual con su aprobación de idea. Nadie aprueba lo propio, salvo Dueño y Admin. Presentar y comentar quedan en la planificación (`history`), no en el registro de aprobaciones.
+- **Creador/a de contenido no ve el CRM:** las reglas no le dejan leer contactos, oportunidades, pedidos, tareas, envíos, reservas, suscripciones ni inscripciones; en la app no aparecen CRM, Automatizaciones ni Comunicaciones. Borra solo contenidos propios no aprobados y planificaciones propias sin ideas aprobadas (esto lo controla la app, no las reglas).
+- **Responsable de Marketing además:** conecta redes y anuncios, envía y cancela envíos de mail, se manda la prueba de una automatización. No invita gente ni cambia la empresa, el plan ni las automatizaciones.
+- **Solo lectura:** quien no puede editar estrategia, campañas, contenidos o el kit de marca los ve con el aviso «Solo lectura»; si igual cambia algo (por fuera de la pantalla), el servidor lo rechaza y la app lo descarta con un aviso.
+- **Invitaciones por el servidor:** `POST /api/v1/cuenta/invitar` (Dueño o Admin) controla el **límite de usuarios del plan** contando a las personas del equipo y las invitaciones pendientes. Las reglas ya no dejan crear invitaciones desde el navegador.
+- **Datos existentes:** `scripts/roles-migracion.js` anota la aprobación de lo que hoy figura aprobado, programado o publicado (Cafelito: 1 pieza; Mel Galli: 5), para que nada vuelva a revisión. Se corre antes de publicar.
+- Pruebas: `functions/test/roles.test.js`, `rules-test/reglas.test.js` (roles por parte y CRM), `rules-test/archivos.test.js`, `functions/test/cuenta.test.js` (invitar con límite) y `rules-test/e2e-roles.js` (clics reales con cada rol).

@@ -52,7 +52,7 @@ async function requireAdmin(req, deps, tenantId) {
   let user; try { user = await deps.verifyIdToken(tok); } catch { throw new HttpError(401, 'NO_SESSION', 'La sesión venció. Volvé a iniciar sesión.'); }
   if (!tenantId || typeof tenantId !== 'string' || !/^[a-z0-9-]{1,60}$/.test(tenantId)) throw new HttpError(400, 'BAD_TENANT', 'Empresa inválida.');
   const m = await deps.db.doc(`tenants/${tenantId}/members/${user.uid}`).get();
-  if (!m.exists || !['Dueño', 'Admin'].includes(m.data().role)) throw new HttpError(403, 'FORBIDDEN', 'Solo el Dueño o un Admin de la empresa pueden conectar cuentas.');
+  if (!m.exists || !require('./roles').can(m.data().role, 'redes')) throw new HttpError(403, 'FORBIDDEN', 'Solo el Dueño, un Admin o Responsable de Marketing de la empresa pueden conectar cuentas.');
   return { uid: user.uid, name: m.data().name || user.email || '' };
 }
 
