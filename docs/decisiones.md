@@ -164,3 +164,8 @@ _Última actualización: 2026-11-17_
 
 ## 2026-12-09 · Páginas legales públicas (para la app de Meta)
 - Meta pide URL de Condiciones del servicio y de Política de privacidad (y de eliminación de datos). Publicadas: `/terminos`, `/privacidad`, `/eliminacion-de-datos` (HTML estáticos en `public/`). Responsable: Melina Galli; contacto: su mail personal (elegido por ella para publicarse). El registro ahora enlaza a términos y privacidad. Lo que dicen se verificó contra el sistema (p. ej. «Desconectar» borra los permisos guardados y revoca en Meta).
+
+## 2026-12-11 · Landing para anuncios: /empezar
+- Página pública `https://www.brandazo.com.ar/empezar` (HTML estático) para campañas pagas en Google y Meta, con llamada a la acción «Creá tu cuenta gratis» → `/#/registro`. Los parámetros de campaña (utm_*, gclid, fbclid) pasan al enlace de registro y quedan en sessionStorage (`bz_campana`).
+- Solo promete lo que Brandazo hace hoy. Precio: «hoy es gratis, sin tarjeta» (el modelo comercial sigue sin definir; la pantalla de planes dice «Precio a definir»). Publicar en redes: «próximamente». El panel del encabezado es una ilustración marcada como «Ejemplo ilustrativo». Prueba real: «se usa en Cafelito Coffee House» (sin citas inventadas).
+- Falta para medir conversiones: píxel de Meta y etiqueta de Google Ads de Brandazo, y el evento «registro completado».
