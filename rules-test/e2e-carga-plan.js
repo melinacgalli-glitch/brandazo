@@ -1,7 +1,7 @@
 // Revisa que una empresa cargada desde un plan (partes de estado en un JSON) se vea sin errores en cada pantalla.
 // Uso: PARTES=/ruta/partes.json firebase emulators:exec --only functions,auth,firestore --project brandazo "node rules-test/e2e-carga-plan.js"
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:8410/', P = 'brandazo';
+const BASE = process.env.BASE || 'http://localhost:8410/', P = 'brandazo';
 const FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`, AU = 'http://127.0.0.1:9099';
 const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 const put = (p, f) => fetch(`${FS}/${p}`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) });

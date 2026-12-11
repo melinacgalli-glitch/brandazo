@@ -1,7 +1,7 @@
 // CRM → Salas: agenda de coworking con reservas que bloquean la sala, y la versión sin clave que usa la web.
 // Desde la raíz, con el sitio en 8410: firebase emulators:exec --only functions,auth,firestore --project brandazo "node rules-test/e2e-salas.js"
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:8410/', P = 'brandazo';
+const BASE = process.env.BASE || 'http://localhost:8410/', P = 'brandazo';
 const FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`, AU = 'http://127.0.0.1:9099';
 const API = `http://127.0.0.1:5001/${P}/southamerica-east1/api/api/v1/public/cafelito/coworking`;
 const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };

@@ -1,7 +1,7 @@
 // Pantallas de los enlaces de cuenta (/accion): cambiar contraseña, enlace vencido, verificar email. Emuladores auth+firestore.
 // firebase emulators:exec --only auth,firestore --project brandazo "node rules-test/e2e-cuenta.js"   (sitio en 8410)
 const { chromium } = require('playwright'); const os = require('node:os'), path = require('node:path');
-const BASE = 'http://localhost:8410/', P = 'brandazo', AU = 'http://127.0.0.1:9099';
+const BASE = process.env.BASE || 'http://localhost:8410/', P = 'brandazo', AU = 'http://127.0.0.1:9099';
 const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) fails.push(m); };
 const codes = async (email, type) => (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.filter(c => c.email === email && c.requestType === type).pop();
 (async () => {

@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const http = require('node:http');
 const { mock } = require('../functions/test/simulador');
-const BASE = 'http://localhost:8410/';
+const BASE = process.env.BASE || 'http://localhost:8410/';
 const P = 'brandazo';
 const FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`;
 const AU = 'http://127.0.0.1:9099';

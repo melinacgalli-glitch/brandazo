@@ -1,7 +1,7 @@
 // Parte B: suscripciones (Cafelito Work) e inscripciones a cursos (Cafelito Academy), de punta a punta.
 // Desde la raíz, con el sitio en 8410: firebase emulators:exec --only functions,auth,firestore --project brandazo "node rules-test/e2e-work-academy.js"
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:8410/', P = 'brandazo';
+const BASE = process.env.BASE || 'http://localhost:8410/', P = 'brandazo';
 const FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`, AU = 'http://127.0.0.1:9099';
 const H = { Authorization: 'Bearer owner', 'Content-Type': 'application/json' };
 const enc = v => v === null ? { nullValue: null } : v instanceof Date ? { timestampValue: v.toISOString() } : typeof v === 'string' ? { stringValue: v } : typeof v === 'boolean' ? { booleanValue: v } : Number.isInteger(v) ? { integerValue: String(v) } : Array.isArray(v) ? { arrayValue: { values: v.map(enc) } } : { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, enc(x)])) } };

@@ -1,6 +1,6 @@
 // Prueba de punta a punta de la Etapa 0 contra los emuladores (auth 9099, firestore 8080). No toca la base real.
 const { chromium } = require('playwright');
-const BASE = 'http://localhost:8410/';
+const BASE = process.env.BASE || 'http://localhost:8410/';
 const P = 'brandazo';
 const FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`;
 const AU = 'http://127.0.0.1:9099';
