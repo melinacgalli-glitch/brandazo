@@ -1199,3 +1199,9 @@ input[type=date],input[type=time]{cursor:pointer}
 .bz-use b{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 /* Roles (nube): una tarjeta por rol, sin tabla que se desborde en el celular */
 .bz-roles{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+
+/* Configuración → Ventas y CRM: tipos de venta (36-tipos-venta.js) */
+.st-row{display:grid;grid-template-columns:minmax(160px,2fr) minmax(170px,1.5fr) minmax(150px,1.3fr) auto auto;gap:8px;align-items:center}
+.st-row .select,.st-row .input{width:100%;min-width:0}
+.st-row .switch{white-space:nowrap}
+@media (max-width:760px){ .st-row{grid-template-columns:1fr 1fr} .st-name{grid-column:1/-1} .st-act{justify-self:start} }

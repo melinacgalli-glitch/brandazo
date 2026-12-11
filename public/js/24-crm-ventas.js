@@ -52,6 +52,10 @@ const vnShort=u=>{ const s=String(u||''), mb=String((M().mainBrand&&M().mainBran
 function vnTotals(ops){ const one=l=>{ const g=l.filter(o=>o.st==='g'&&!o.recur&&o.kind!=='sus');
     return { cob:l.reduce((a,o)=>a+o.paid,0), vend:g.reduce((a,o)=>a+o.amt,0), juego:l.filter(o=>o.st==='n'||o.st==='c').reduce((a,o)=>a+o.amt,0), mens:l.filter(o=>o.recur).reduce((a,o)=>a+o.amt,0) }; };
   return { ...one(ops.filter(o=>o.cur!=='USD')), usd:one(ops.filter(o=>o.cur==='USD')) }; }
+/* Opciones de «Tipo» y de «Cargar venta»: 36-tipos-venta.js las arma con los tipos de venta de la empresa */
+function vnKindOpts(){ return [['','Todo tipo de venta'],...Object.entries(VN_KIND)]; }
+function vnNewSale(){ modal('Cargar venta',`<div style="display:grid;gap:8px"><button class="btn" data-vnn="cot">${ic('calendar')} Pedido de presupuesto (cotización)</button><button class="btn" data-vnn="ped">${ic('dollar')} Venta de la tienda (ya pagada)</button><button class="btn" data-vnn="sus">${ic('refresh')} Suscripción</button><button class="btn" data-vnn="ins">${ic('book')} Inscripción a un curso</button><button class="btn" data-vnn="srv">${ic('check')} Venta de un servicio (pago único)</button></div>`,`<button class="btn" data-close>Cancelar</button>`);
+    $$('#layer [data-vnn]').forEach(x=>x.onclick=()=>{ const k=x.dataset.vnn; closeLayer(); ({cot:()=>manForm(true),ped:()=>manSaleForm(),sus:()=>subForm(),ins:()=>enrForm(),srv:()=>svcSaleForm()})[k](); }); };
 function vVentas(){
   if(!vnReady()) return `<div class="card empty"><p class="muted">Cargando ventas…</p></div>`;
   const all=vnOps(), units=[...new Set([...S.brands.map(b=>b.name),...all.map(o=>o.unit).filter(Boolean)])];
@@ -59,7 +63,7 @@ function vVentas(){
   const bar=`<div class="toolbar vn-bar"><div class="seg" role="group" aria-label="Vista"><button data-vnm="op" aria-pressed="${VN.mode==='op'}">Por operación</button><button data-vnm="cl" aria-pressed="${VN.mode==='cl'}">Por cliente</button></div>
     <label class="search-in">${ic('search')}<span class="sr">Buscar</span><input class="input" id="vnq" placeholder="Buscar cliente o producto" value="${esc(VN.q)}"></label>
     ${sel('vnu',VN.unit,[['','Todas las unidades'],...units.map(u=>[u,u])],'Unidad')}
-    ${VN.mode==='op'?sel('vns',VN.st,[['','Todos los estados'],...Object.entries(VN_ST).map(([k,[l]])=>[k,l])],'Estado')+sel('vnk',VN.kind,[['','Todo tipo de venta'],...Object.entries(VN_KIND)],'Tipo'):''}
+    ${VN.mode==='op'?sel('vns',VN.st,[['','Todos los estados'],...Object.entries(VN_ST).map(([k,[l]])=>[k,l])],'Estado')+sel('vnk',VN.kind,vnKindOpts(),'Tipo'):''}
     ${sel('vnp',VN.per,[['todo','Todo el tiempo'],['mes','Este mes'],['ant','Mes pasado'],['90','Últimos 90 días']],'Período')}
     ${vnSegs().length?sel('vng',VN.seg,[['','Todas las personas'],...vnSegs().map(g=>[g.id,'Segmento: '+g.name])],'Segmento')+(VN.seg?`<button class="btn btn-sm" data-vnsegdel title="Borrar este segmento">${ic('trash')}<span class="sr">Borrar segmento</span></button>`:''):''}
     ${VN.mode==='op'?`<div class="seg" role="group" aria-label="Cómo se ve"><button data-vnl="lista" aria-pressed="${VN.lay==='lista'}">Lista</button><button data-vnl="tablero" aria-pressed="${VN.lay==='tablero'}">Tablero</button></div>`:''}
@@ -115,10 +119,9 @@ function bVentas(){
     modal('¿Borrar el segmento?',`<p>Se borra el segmento <b>${esc(sg.name)}</b>. Las personas y sus ventas no se tocan.</p>`,`<button class="btn" data-close>Cancelar</button><button class="btn btn-danger" id="vnsgok">Borrar segmento</button>`);
     $('#vnsgok').onclick=()=>{ const m=M(); m.segments=vnSegs().filter(x=>x.id!==sg.id); VN.seg=''; closeLayer(); render(); toast('Segmento borrado'); }; };
   vnBindSel();
-  const nw=$('[data-vnnew]'); if(nw) nw.onclick=()=>{ modal('Cargar venta',`<div style="display:grid;gap:8px"><button class="btn" data-vnn="cot">${ic('calendar')} Pedido de presupuesto (cotización)</button><button class="btn" data-vnn="ped">${ic('dollar')} Venta de la tienda (ya pagada)</button><button class="btn" data-vnn="sus">${ic('refresh')} Suscripción</button><button class="btn" data-vnn="ins">${ic('book')} Inscripción a un curso</button><button class="btn" data-vnn="srv">${ic('check')} Venta de un servicio (pago único)</button></div>`,`<button class="btn" data-close>Cancelar</button>`);
-    $$('#layer [data-vnn]').forEach(x=>x.onclick=()=>{ const k=x.dataset.vnn; closeLayer(); ({cot:()=>manForm(true),ped:()=>manSaleForm(),sus:()=>subForm(),ins:()=>enrForm(),srv:()=>svcSaleForm()})[k](); }); };
+  const nw=$('[data-vnnew]'); if(nw) nw.onclick=()=>vnNewSale();
   const csv=$('#vncsv'); if(csv) csv.onclick=()=>{ const rows=vnFilter(vnOps()), c=v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`;
-    const lines=[['Fecha','Cliente','Estado','Detalle','Unidad','Tipo de venta','Producto o servicio','Moneda','Importe','Cobrado','Origen','Campaña'].join(';'),...rows.map(o=>[vnIso(o.date),o.cli,VN_ST[o.st][0],o.sub,o.unit,VN_KIND[o.kind],o.prod,o.cur==='USD'?'USD':'ARS',(o.amt/100).toFixed(2).replace('.',','),(o.paid/100).toFixed(2).replace('.',','),o.src,o.camp].map(c).join(';'))];
+    const lines=[['Fecha','Cliente','Estado','Detalle','Unidad','Tipo de venta','Producto o servicio','Moneda','Importe','Cobrado','Origen','Campaña'].join(';'),...rows.map(o=>[vnIso(o.date),o.cli,VN_ST[o.st][0],o.sub,o.unit,(o.tname||VN_KIND[o.kind]),o.prod,o.cur==='USD'?'USD':'ARS',(o.amt/100).toFixed(2).replace('.',','),(o.paid/100).toFixed(2).replace('.',','),o.src,o.camp].map(c).join(';'))];
     const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+lines.join('\n')],{type:'text/csv;charset=utf-8'})); a.download=`ventas-${vnIso(Date.now())}.csv`; a.click(); toast('Descargado: se abre con Excel'); };
 }
 (function(){
