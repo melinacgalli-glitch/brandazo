@@ -193,7 +193,7 @@ _Última actualización: 2026-12-11_
 2. **Formas de cierre fijas** (presupuesto con etapas, venta directa, servicio de pago único, suscripción, inscripción con cupo, reserva con horario); cada empresa configura dentro de ellas.
 3. **Sin una solapa por tipo:** todo dentro de «Ventas», con filtro por tipo de venta.
 4. **Reservas de salas:** sin precio y sin sumar en Ventas; es algo propio de Cafelito (se mantiene como está, no se generaliza).
-5. **Plantillas por rubro:** las más comunes; se saca «coworking». Propuesta: Gastronomía, Servicios profesionales/consultoría, Comercio y tienda online, Educación y cursos, Salud y bienestar (turnos) y una genérica. (A confirmar con Melina al empezar la etapa 1 del CRM.)
+5. **Plantillas por rubro:** las más comunes; se saca «coworking». Confirmadas por Melina (2026-12-11): Gastronomía, Servicios profesionales, Comercio e industria, Educación, Salud y bienestar (con turnos) y Genérica. «Tienda online» no es un rubro sino un canal de venta: cualquier plantilla puede activarlo (propuesta de Claude; Melina preguntó si hacía falta como categoría).
 
 ## 2026-12-11 · Arreglos previos al lanzamiento (revisión de QA, UX/UI, Front-end y Back-end)
 - **Nada de Cafelito en otras empresas:** valores por defecto neutros (unidades, remitente, textos de ejemplo, link de campañas, mail de primera compra). El mail usa el nombre de la empresa; el lema y el Instagram salen de `tenants/{t}/settings/mail` (`brandName`, `tagline`, `instagram`), que carga la plataforma. Cafelito conserva «Let coffee connect us.» y @cafelito.co con ese documento. Los nombres internos (`cafelito-eventos`, `/integrations/cafelito/*`) no se tocan: son contratos con la web de Cafelito.
