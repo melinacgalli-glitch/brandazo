@@ -175,7 +175,7 @@ let page; const reopen = async () => { await page.waitForTimeout(700); if (!(awa
   await p2.goto(BASE + '?emu=1#/registro'); await p2.waitForSelector('#pw2');
   await p2.fill('#em', 'intrusa@otra.test'); await p2.fill('#pw2', 'Clave-segura-2026'); await p2.check('#tos'); await p2.click('#f button.btn-primary');
   await p2.waitForSelector('#vok'); let c2; for (let i = 0; i < 40 && !c2; i++) { c2 = (await (await fetch(`${AU}/emulator/v1/projects/${P}/oobCodes`)).json()).oobCodes.find(c => c.email === 'intrusa@otra.test' && c.requestType === 'VERIFY_EMAIL'); if (!c2) await new Promise(r => setTimeout(r, 250)); } await applyOob(c2.oobCode); await p2.click('#vok');
-  await p2.waitForSelector('text=Todavía no tenés acceso a ninguna empresa', { timeout: 15000 }); ok(true, 'sin invitación: no ve ninguna empresa');
+  await p2.waitForSelector('#cnew', { timeout: 15000 }); ok(await p2.evaluate(() => !S.companies.some(c => c.cloud)), 'sin invitación: no ve ninguna empresa ajena y le ofrece crear la suya');
 
   ok(!errs.length, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await browser.close();
