@@ -1189,3 +1189,6 @@ input[type=date],input[type=time]{cursor:pointer}
 .rv-row{display:flex;align-items:center;gap:12px}
 .rv-th{flex:none;width:44px;height:55px;border-radius:6px;background-size:cover;background-position:center;display:grid;place-items:center;color:#fff}
 .rv-th .ico{width:18px;height:18px}
+.bz-plans{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.bz-top{border-color:var(--magenta);position:relative}
+.bz-rec{position:absolute;top:-11px;left:16px}
