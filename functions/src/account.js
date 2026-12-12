@@ -158,7 +158,7 @@ async function join(req, deps) {
       if (!iv.exists) return false;
       const role = iv.data().role;
       tx.delete(d.ref);
-      if (cur.exists || !t.exists || !R.ROLES.includes(role) || role === 'Dueño') return false;
+      if (cur.exists || !t.exists || !R.ROLES.includes(role)) return false; // «Dueño» solo llega en invitaciones que crea la plataforma al dar de alta una empresa
       const at = deps.Timestamp.fromMillis(deps.now());
       tx.set(M, { uid: user.uid, email, name: user.name || '', role, status: 'Activo', joinedAt: at, invitedBy: iv.data().invitedByName || '' });
       tx.set(T.collection('audit').doc(), { at, by: user.uid, byName: user.name || email, action: 'invitacion-aceptada', role });
