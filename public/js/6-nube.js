@@ -122,11 +122,9 @@ function dropCloudCompanies(){ const keep=[...S.companies.filter(c=>!c.cloud),..
 /* ---------- Carga de empresas y datos ---------- */
 async function acceptInvites(u){
   const em=lowerEmail(u.email); if(!em||!u.emailVerified) return 0;
-  const inv=await fbDb.collection('invites').where('email','==',em).get(); let n=0;
-  await Promise.all(inv.docs.map(async d=>{ const i=d.data();
-    try{ await fbDb.doc(`tenants/${i.tenantId}/members/${u.uid}`).set({uid:u.uid,email:em,name:u.displayName||'',role:i.role,status:'Activo',joinedAt:TS(),invitedBy:i.invitedByName||''});
-      await d.ref.delete(); n++; }catch(e){ console.warn('[nube] invitación',d.id,e.code); } }));
-  return n;
+  const inv=await fbDb.collection('invites').where('email','==',em).limit(1).get(); if(inv.empty) return 0;
+  // El servidor crea el miembro y borra la invitación juntos (una invitación sirve una sola vez)
+  try{ const j=await cuentaPost('unirse',{},await u.getIdToken(true)); return j.joined||0; }catch(e){ console.warn('[nube] invitaciones',e.message); return 0; }
 }
 async function loadCloud(){
   const u=C.user; if(!u) return;
@@ -160,7 +158,7 @@ async function loadTenant(t){
   const c={name:t.data.name||t.tid,country:t.data.country||'Argentina',industry:t.data.industry||'',size:t.data.size||'',cloud:true,tid:t.tid,myRole:t.role};
   const st={workspaces:[{name:'General'}],brands:[],members:[],integrations:{},activity:[],m:emptyModules(),demo:false,plan:'Prueba gratis',audit:[]};
   const [parts,members]=await Promise.all([fbDb.collection(`tenants/${t.tid}/state`).get(),loadMembers(t.tid,['Dueño','Admin'].includes(t.role))]);
-  parts.forEach(d=>{ let v; try{ v=JSON.parse(d.data().json); }catch(e){ return; }
+  parts.forEach(d=>{ let v; try{ v=bzClean(JSON.parse(d.data().json)); }catch(e){ return; }
     C.last[`${t.tid}/${d.id}`]=d.data().json;
     if(d.id==='base') Object.assign(st,v); else if(d.id==='log'){ st.activity=v.activity||[]; st.audit=v.audit||[]; } else if(d.id==='x') st.x=v; else if(d.id.startsWith('m_')) st.m[d.id.slice(2)]=v; });
   st.members=members;
@@ -199,6 +197,20 @@ function setSync(st){ C.sync=st; const el=$('#syncst'); if(el) el.outerHTML=sync
    - Mientras la empresa está abierta se escuchan los cambios del equipo y se muestran solos.
    - Un error en una empresa no frena el guardado de las demás, y nunca se reescribe lo que no cambió. */
 const J=v=>JSON.stringify(v);
+/* Seguridad (auditoría 12/12/2026): los datos de la empresa los escriben varios roles y se pintan en pantalla.
+   Al leerlos de la nube y antes de guardarlos se neutraliza lo que podría ejecutarse como código:
+   - «<» seguido de letra, «/», «!» o «?» (comienzo de etiqueta HTML) pasa a «‹» en todos los textos;
+   - en los campos de estructura (ids, fechas, estados, formatos, colores, números) se quitan comillas dobles y < > ` \.
+   - los links (url, href, link, web, src…) que empiezan con javascript:, vbscript: o data: (salvo imágenes) se vacían.
+   Las reglas de Firestore además rechazan etiquetas HTML en state/* (segunda barrera). */
+const BZ_STRUCT=new Set(['id','time','date','start','end','when','at','status','format','channel','color','type','stage','kind','form','goal','budget','target','cur','seats','priceMinor','s','pct','sendHour','validDays','net','period','lay','currency']);
+const BZ_URL=/^(url|href|link|web|website|site|src|logo|image|img|cta)$/i;
+const bzTagFree=t=>t.replace(/<(?=[A-Za-z\/!?])/g,'\u2039');
+function bzClean(v,k){
+  if(typeof v==='string'){ let t=bzTagFree(v); if(k&&(BZ_STRUCT.has(k)||/Id$/.test(k))) t=t.replace(/["<>`\\]/g,''); if(k&&BZ_URL.test(k)&&/^\s*(javascript|vbscript|data):/i.test(t)&&!/^data:image\//i.test(t)) t=''; return t; }
+  if(Array.isArray(v)){ for(let i=0;i<v.length;i++) v[i]=bzClean(v[i],k); return v; }
+  if(v&&typeof v==='object'){ for(const key of Object.keys(v)) v[key]=bzClean(v[key],key); return v; }
+  return v; }
 const isRec=x=>x&&typeof x==='object'&&!Array.isArray(x)&&x.id!=null;
 function merge3(base,local,remote){
   if(J(local)===J(remote)) return local; if(J(base)===J(local)) return remote; if(J(base)===J(remote)) return local;
@@ -247,7 +259,7 @@ async function flushCloud(){
   try{
     for(const c of S.companies.filter(x=>x.cloud&&!C.noWrite.has(x.tid))){ const st=STORE.get(c); if(!st) continue;
       try{ if(S.company===c) localStorage.setItem('bz-cur',c.tid); }catch(e){}
-      for(const [id,val] of Object.entries(tenantParts(st))){ const json=J(val), key=`${c.tid}/${id}`;
+      for(const [id,val] of Object.entries(tenantParts(st))){ bzClean(val); const json=J(val), key=`${c.tid}/${id}`;
         if(!partDirty(c,id,val)) continue;
         if(!bzCanPart(id,c.myRole)){ // mi rol no puede guardar esa parte: se descarta el cambio local (el servidor tampoco lo aceptaría)
           const srv=C.last[key]; try{ applyPart(st,id,srv===undefined?undefined:JSON.parse(srv)); }catch(e){}
@@ -284,7 +296,7 @@ function watchState(){
     snap.docChanges().forEach(ch=>{ if(ch.type==='removed'||ch.doc.metadata.hasPendingWrites) return;
       const id=ch.doc.id, key=`${c.tid}/${id}`, json=ch.doc.data().json; if(json===C.last[key]) return;
       const mine=tenantParts(st)[id]; if(mine!==undefined&&bzCanPart(id,c.myRole)&&partDirty(c,id,mine)) return; // tengo cambios sin guardar: se fusionan al guardar
-      let v; try{ v=JSON.parse(json); }catch(e){ return; } C.last[key]=json; applyPart(st,id,v); changed=true; });
+      let v; try{ v=bzClean(JSON.parse(json)); }catch(e){ return; } C.last[key]=json; applyPart(st,id,v); changed=true; });
     if(changed&&S.company===c) softRender(); },e=>console.warn('[nube] escucha',e.code||e.message));
 }
 { const _r=render; render=function(){ const out=_r.apply(this,arguments); try{ if(C.user&&!C.loading) watchState(); }catch(e){} return out; }; }

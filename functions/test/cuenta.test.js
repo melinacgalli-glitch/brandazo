@@ -59,3 +59,25 @@ test('invitar: solo Dueño o Admin, con el límite de usuarios del plan (contand
   assert.strictEqual((await db.doc('invites/a@x.test__inv-co').get()).data().role, 'Atención');
   assert.strictEqual((await post('invitar', { tenantId: 'inv-co', invites: [{ email: 'nueva@cafelito.test', role: 'Ventas' }] }, owner)).status, 409);
 });
+
+test('unirse: el servidor acepta la invitación una sola vez (quien fue quitado no vuelve a entrar)', async () => {
+  const db = admin.firestore(), T = db.doc('tenants/join-co');
+  await T.set({ name: 'Join Co', ownerUid: 'u1', plan: 'equipo', planStatus: 'activo' });
+  await T.collection('members').doc('u1').set({ uid: 'u1', email: 'melina@cafelito.test', role: 'Dueño' });
+  await admin.auth().createUser({ uid: 'u-j', email: 'joven@cafelito.test', password: 'Clave-segura-1', emailVerified: true }).catch(() => {});
+  await admin.auth().createUser({ uid: 'u-nv', email: 'nover@cafelito.test', password: 'Clave-segura-1', emailVerified: false }).catch(() => {});
+  const tok = async email => (await (await fetch(`${AU}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=x`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'Clave-segura-1', returnSecureToken: true }) })).json()).idToken;
+  await db.doc('invites/joven@cafelito.test__join-co').set({ email: 'joven@cafelito.test', tenantId: 'join-co', tenantName: 'Join Co', role: 'Admin', invitedBy: 'u1', invitedByName: 'Melina' });
+  await db.doc('invites/nover@cafelito.test__join-co').set({ email: 'nover@cafelito.test', tenantId: 'join-co', tenantName: 'Join Co', role: 'Ventas', invitedBy: 'u1' });
+  assert.strictEqual((await post('unirse', {})).status, 401);
+  assert.strictEqual((await post('unirse', {}, await tok('nover@cafelito.test'))).status, 403);
+  const t = await tok('joven@cafelito.test');
+  const r = await post('unirse', {}, t); assert.strictEqual(r.status, 200); assert.strictEqual((await r.json()).joined, 1);
+  const m = await T.collection('members').doc('u-j').get(); assert.strictEqual(m.data().role, 'Admin'); assert.strictEqual(m.data().email, 'joven@cafelito.test');
+  assert.strictEqual((await db.doc('invites/joven@cafelito.test__join-co').get()).exists, false, 'la invitación se borra al usarla');
+  // La Dueña la quita: volver a llamar no la agrega
+  await T.collection('members').doc('u-j').delete();
+  const r2 = await post('unirse', {}, t); assert.strictEqual((await r2.json()).joined, 0);
+  assert.strictEqual((await T.collection('members').doc('u-j').get()).exists, false);
+});
+

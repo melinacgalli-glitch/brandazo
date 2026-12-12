@@ -492,7 +492,7 @@ function vInicio(){
    <section class="card span-4" aria-labelledby="th"><div class="card-head"><h3 id="th">Tareas pendientes</h3></div>
     <div class="empty"><div class="eico">${ic('check')}</div><b>No tenés tareas</b><p class="small muted">Cuando te asignen un seguimiento, una aprobación o una llamada, aparece acá.</p></div></section>
    <section class="card span-4" aria-labelledby="ah"><div class="card-head"><h3 id="ah">Actividad reciente</h3></div>
-    ${S.activity.length?`<div class="feed">${S.activity.slice(0,6).map(a=>`<div class="feed-item"><span class="avatar sm">${initials(S.user.name)}</span><div>${esc(a.t)}<div class="when">${a.when}</div></div></div>`).join('')}</div>`:`<div class="empty"><p class="small muted">Todavía no hay actividad.</p></div>`}</section>
+    ${S.activity.length?`<div class="feed">${S.activity.slice(0,6).map(a=>`<div class="feed-item"><span class="avatar sm">${initials(S.user.name)}</span><div>${esc(a.t)}<div class="when">${esc(a.when)}</div></div></div>`).join('')}</div>`:`<div class="empty"><p class="small muted">Todavía no hay actividad.</p></div>`}</section>
   </div>`;
 }
 function bInicio(){

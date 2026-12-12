@@ -59,16 +59,13 @@ service cloud.firestore {
 
       match /members/{uid} {
         allow read: if isMember(t);
-        // Alta: aceptando una invitación propia y verificada, o el creador de la empresa como Dueño
+        // Alta desde el navegador: solo el creador de la empresa como Dueño. Las invitaciones las acepta el servidor
+        // (POST /api/v1/cuenta/unirse), que crea el miembro y borra la invitación juntos: una invitación sirve una sola vez.
         allow create: if signedIn() && uid == request.auth.uid
           && request.resource.data.uid == uid
           && request.resource.data.email == myEmail()
-          && (
-            (verified()
-              && exists(/databases/$(database)/documents/invites/$(myEmail() + '__' + t))
-              && get(/databases/$(database)/documents/invites/$(myEmail() + '__' + t)).data.role == request.resource.data.role)
-            || (request.resource.data.role == 'Dueño' && get(/databases/$(database)/documents/tenants/$(t)).data.ownerUid == request.auth.uid)
-          );
+          && request.resource.data.role == 'Dueño'
+          && get(/databases/$(database)/documents/tenants/$(t)).data.ownerUid == request.auth.uid;
         // Cambiar rol: Dueño/Admin, nunca hacia o desde Dueño (eso es "transferir la propiedad")
         allow update: if isAdmin(t) && onlyChanges(['role']) && teamRole(request.resource.data.role) && resource.data.role != 'Dueño';
         // Quitar: Dueño/Admin (no al Dueño), o la persona misma salvo que sea Dueño
@@ -82,6 +79,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['json', 'updatedAt', 'by'])
           && request.resource.data.json is string
           && request.resource.data.json.size() < 1000000
+          // Sin etiquetas HTML ni links javascript: (el navegador ya las neutraliza; esto frena a quien escriba por fuera de la app)
+          && !request.resource.data.json.matches('(?s).*<[A-Za-z/!?].*')
+          && !request.resource.data.json.matches('(?is).*"(url|href|link|web|website|site|src|logo|image|img|cta)"\\s*:\\s*"\\s*(javascript|vbscript):.*')
           && request.resource.data.by == request.auth.uid;
       }
 

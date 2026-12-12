@@ -100,3 +100,14 @@ test('botón del mail: el que se elige (WhatsApp) o ninguno; nunca los de la pri
   const sent = await handleMailing({ kind: 'mail-send', draft: { ...DRAFT, gift: { on: false }, button: { label: 'Escribinos por WhatsApp', url: 'https://wa.me/5493516508980' } }, contactIds: ['dani'], requestId: 'envio-boton-01' }, ctx(m, NOW));
   assert.strictEqual(sent.body.status, 'sent', 'con la prueba de ese mismo botón, se puede enviar');
 });
+
+test('mails de prueba con tope: 10 por persona y 20 por empresa por día (no se agota el cupo de toda la plataforma)', async () => {
+  const D = at('2026-12-12', 11), m = mailer(), TT = db.collection('tenants').doc('tope-co');
+  const c = (uid, now = D) => ({ deps: { db, Timestamp: TS, fetch: m.fetch, now: () => now, resend: MAIL }, user: { uid, email: uid + '@example.com' }, by: 'Prueba', tenantRef: TT, role: 'Dueño' });
+  for (let i = 0; i < 10; i++) assert.strictEqual((await handleMailing({ kind: 'mail-test', draft: DRAFT }, c('a'))).status, 200);
+  const r = await handleMailing({ kind: 'mail-test', draft: DRAFT }, c('a')); assert.strictEqual(r.status, 429); assert.strictEqual(r.body.error.code, 'TEST_LIMIT');
+  for (let i = 0; i < 10; i++) assert.strictEqual((await handleMailing({ kind: 'mail-test', draft: DRAFT }, c('b'))).status, 200);
+  assert.strictEqual((await handleMailing({ kind: 'mail-test', draft: DRAFT }, c('c'))).status, 429, 'la empresa llegó a 20');
+  assert.strictEqual(m.sent.length, 20, 'no salió ningún mail de más');
+  assert.strictEqual((await handleMailing({ kind: 'mail-test', draft: DRAFT }, c('a', D + 864e5))).status, 200, 'al día siguiente se puede otra vez');
+});

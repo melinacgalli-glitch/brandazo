@@ -142,6 +142,7 @@ async function handleMailing(b, { deps, user, by, tenantRef, role }) {
   if (b.kind === 'mail-test') {
     if (!(mail.apiKey && mail.from)) return fail(409, 'NO_MAIL', 'Todavía no está configurado el envío de mails.');
     if (!user.email) return fail(400, 'NO_EMAIL', 'Tu usuario no tiene email.');
+    { const L = require('./testLimit'); if (!(await L.takeTestQuota(deps, tenantRef, user.uid))) return fail(429, 'TEST_LIMIT', L.TEST_LIMIT_MSG); }
     const { subject, html } = render(draft, { name: by, code: `${draft.gift.prefix || 'REGALO'}-MUESTRA`, ...(await brandAssets(tenantRef)), unsub: '#' });
     try { await sendMail(deps, { ...mail, from: fromOf(mail, draft.fromName) }, { to: user.email, subject: '[Prueba] ' + subject, html, replyTo: draft.replyTo || undefined }); }
     catch (e) { return fail(502, 'SEND_FAILED', 'No se pudo enviar la prueba: ' + e.message); }

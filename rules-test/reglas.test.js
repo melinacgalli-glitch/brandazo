@@ -67,13 +67,23 @@ test('miembros guardan los datos de su empresa (con límites)', async () => {
   await assertFails(setDoc(doc(d, 'tenants/cafelito/state/m_plans'), { json: '[]', otro: 1, updatedAt: serverTimestamp(), by: 'u-ventas' }));
 });
 
-test('invitación: solo con email verificado y con el rol de la invitación', async () => {
+test('invitación: el navegador ya no crea su miembro (lo hace el servidor, una sola vez)', async () => {
   await assertFails(setDoc(doc(db(sinVerificar), 'tenants/cafelito/members/u-nover'), { uid: 'u-nover', email: sinVerificar.email, role: 'Marketing' }));
   await assertFails(setDoc(doc(db(invitada), 'tenants/cafelito/members/u-inv'), { uid: 'u-inv', email: invitada.email, role: 'Admin' }));
   await assertFails(setDoc(doc(db(extrana), 'tenants/cafelito/members/u-ext'), { uid: 'u-ext', email: extrana.email, role: 'Marketing' }));
   await assertSucceeds(getDocs(query(collection(db(invitada), 'invites'), where('email', '==', invitada.email))));
-  await assertSucceeds(setDoc(doc(db(invitada), 'tenants/cafelito/members/u-inv'), { uid: 'u-inv', email: invitada.email, role: 'Marketing', status: 'Activo' }));
+  // Auditoría 12/12/2026: con la invitación guardada se podía volver a entrar después de ser quitada
+  await assertFails(setDoc(doc(db(invitada), 'tenants/cafelito/members/u-inv'), { uid: 'u-inv', email: invitada.email, role: 'Marketing', status: 'Activo' }));
   await assertSucceeds(deleteDoc(doc(db(invitada), 'invites/nueva@cafelito.test__cafelito')));
+});
+
+test('datos de la empresa: sin etiquetas HTML ni links javascript:, y lo normal se guarda', async () => {
+  const d = db(dueno), w = json => setDoc(doc(d, 'tenants/cafelito/state/m_contents'), { json, updatedAt: serverTimestamp(), by: 'u-dueno' });
+  await assertSucceeds(w(JSON.stringify([{ id: 'c1', title: 'Promo <3 \u2039b> "citas"', copy: 'JavaScript: curso', url: 'https://cafelito.com.ar' }])));
+  await assertFails(w(JSON.stringify([{ id: 'c1', time: '<img src=x onerror=alert(1)>' }])));
+  await assertFails(w(JSON.stringify([{ id: 'c1', copy: 'hola\n</textarea><script>x</script>' }])));
+  await assertFails(w(JSON.stringify([{ id: 'c1', files: [{ url: ' JavaScript:alert(1)' }] }])));
+  await assertSucceeds(w(JSON.stringify([{ id: 'c1', copy: 'x'.repeat(850000) }])));
 });
 
 test('nadie se agrega como Dueño de una empresa ajena', async () => {

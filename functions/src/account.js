@@ -37,9 +37,10 @@ async function limit(deps, email) {
 }
 
 async function handleAccount(req, res, deps) {
-  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar)\/?$/);
+  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar|unirse)\/?$/);
   try {
     if (m && m[1] === 'invitar') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await invite(req, deps)); }
+    if (m && m[1] === 'unirse') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(200).json(await join(req, deps)); }
     if (m && m[1] === 'empresa') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await createCompany(req, deps)); }
     if (!m) throw new HttpError(404, 'NOT_FOUND', 'Ruta inexistente.');
     if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.');
@@ -135,4 +136,37 @@ async function invite(req, deps) {
   await batch.commit();
   return { ok: true, created: list.length };
 }
-module.exports = { handleAccount, createCompany, invite, ownLink, mailHtml };
+
+/* POST /api/v1/cuenta/unirse  (la persona invitada, con email confirmado)
+   Acepta sus invitaciones en el servidor: crea el miembro y borra la invitación en la misma transacción.
+   Así una invitación sirve una sola vez: quien fue quitado del equipo o cambiado de rol no puede volver a usarla
+   (antes el navegador creaba el miembro y la borraba después; ahora las reglas no dejan crear miembros desde el navegador). */
+async function join(req, deps) {
+  const h = req.get('authorization') || ''; const tok = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!tok) throw new HttpError(401, 'NO_SESSION', 'Iniciá sesión.');
+  let user; try { user = await deps.auth.verifyIdToken(tok); } catch { throw new HttpError(401, 'NO_SESSION', 'La sesión venció. Volvé a iniciar sesión.'); }
+  if (!user.email || !user.email_verified) throw new HttpError(403, 'NOT_VERIFIED', 'Primero confirmá tu email.');
+  const email = user.email.toLowerCase(), R = require('./roles');
+  const inv = await deps.db.collection('invites').where('email', '==', email).limit(20).get();
+  const joined = [];
+  for (const d of inv.docs) {
+    const i = d.data(), tid = String(i.tenantId || '');
+    if (!/^[a-z0-9-]{1,100}$/.test(tid) || d.id !== `${email}__${tid}`) continue;
+    const T = deps.db.collection('tenants').doc(tid), M = T.collection('members').doc(user.uid);
+    const ok = await deps.db.runTransaction(async tx => {
+      const [cur, iv, t] = await Promise.all([tx.get(M), tx.get(d.ref), tx.get(T)]);
+      if (!iv.exists) return false;
+      const role = iv.data().role;
+      tx.delete(d.ref);
+      if (cur.exists || !t.exists || !R.ROLES.includes(role) || role === 'Dueño') return false;
+      const at = deps.Timestamp.fromMillis(deps.now());
+      tx.set(M, { uid: user.uid, email, name: user.name || '', role, status: 'Activo', joinedAt: at, invitedBy: iv.data().invitedByName || '' });
+      tx.set(T.collection('audit').doc(), { at, by: user.uid, byName: user.name || email, action: 'invitacion-aceptada', role });
+      return true;
+    });
+    if (ok) joined.push(tid);
+  }
+  return { ok: true, joined: joined.length, tenants: joined };
+}
+
+module.exports = { handleAccount, createCompany, invite, join, ownLink, mailHtml };
