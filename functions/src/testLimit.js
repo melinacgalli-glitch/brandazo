@@ -5,7 +5,7 @@
    (el navegador no puede leer ni escribir ahí; se borra solo con el TTL de expireAt). */
 const PER_USER = 10, PER_TENANT = 20;
 async function takeTestQuota(deps, tenantRef, uid) {
-  const now = deps.now(), day = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
+  const now = typeof deps.now === 'function' ? +deps.now() : Date.now(), day = new Date(now).toISOString().slice(0, 10).replace(/-/g, '');
   const ref = tenantRef.collection('limits').doc('mailTests-' + day);
   return deps.db.runTransaction(async tx => {
     const s = await tx.get(ref), d = s.exists ? s.data() : {}, by = { ...(d.byUser || {}) };
