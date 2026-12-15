@@ -1205,3 +1205,54 @@ input[type=date],input[type=time]{cursor:pointer}
 .st-row .select,.st-row .input{width:100%;min-width:0}
 .st-row .switch{white-space:nowrap}
 @media (max-width:760px){ .st-row{grid-template-columns:1fr 1fr} .st-name{grid-column:1/-1} .st-act{justify-self:start} }
+
+/* Campañas · fase 1 (38-campanas-f1.js) */
+.modal.modal-lg{max-width:860px}
+.g-dash>#cfres,.g-dash>#cfads,.g-dash>.card{min-width:0}
+#cfres .table-wrap,#cfhist .table-wrap,#layer .table-wrap{position:relative}
+.stat-grid.cf-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.g-dash>#cfhist{min-width:0}
+.cf-head-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cf-inline{display:flex;gap:8px;align-items:center}
+.cf-inline .input{flex:1;min-width:0}
+.cf-newunit{padding:16px;margin-bottom:16px;background:var(--surface)}
+.choice-grid.cf-src{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cf-acts{display:flex;gap:2px;justify-content:flex-end;white-space:nowrap}
+.cf-params{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.cf-param{display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:var(--radius-md)}
+.cf-param.on{border-color:var(--magenta)}
+.cf-param .input{font-size:12px}
+.cf-rep{font-size:12px;color:var(--warning,#B86E00)}
+.cf-steps{margin:0 0 4px 18px;display:grid;gap:6px}
+.cf-map summary{cursor:pointer;margin-top:12px}
+.cf-mlist{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.cf-mlist .icon-btn{width:20px;height:20px}
+.cf-pixels{margin-top:8px;border-top:1px solid var(--line);padding-top:12px}
+.cf-pixels summary{cursor:pointer}
+.cf-ads{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.cf-ad{border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.cf-ad-h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.cf-ad-h b{overflow-wrap:anywhere}
+.cf-mode{align-self:flex-start}
+.cf-prev{max-width:340px;width:100%;margin:0 auto}
+.cf-adform{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px}
+.cf-feed{border:1px solid var(--line);border-radius:12px;background:var(--surface-raised);overflow:hidden;font-size:13px}
+.cf-fh{display:flex;gap:8px;align-items:center;padding:10px 12px}
+.cf-ft{padding:0 12px 10px;white-space:pre-line;overflow-wrap:anywhere}
+.cf-fm{position:relative;aspect-ratio:4/5;background:var(--surface-sunken)}
+.cf-fm img,.cf-fm video,.cf-story img,.cf-story video{width:100%;height:100%;object-fit:cover;display:block}
+.cf-ph{width:100%;height:100%;display:grid;place-items:center;padding:16px;text-align:center;color:#fff;font-weight:600;font-size:16px}
+.cf-count{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;padding:2px 8px;border-radius:10px}
+.cf-fb{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:var(--surface)}
+.cf-fb b{overflow-wrap:anywhere}
+.cf-story{position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;background:#000;color:#fff;max-height:520px;margin:0 auto}
+.cf-st-top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.cf-st-top span{opacity:.85}
+.cf-st-txt{position:absolute;left:12px;right:12px;bottom:64px;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.8);white-space:pre-line;overflow-wrap:anywhere}
+.cf-st-btn{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;color:#0E0E10;font-weight:600;font-size:13px;padding:8px 16px;border-radius:20px;white-space:nowrap}
+.cf-gad{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--surface-raised);font-family:Arial,Helvetica,sans-serif;display:grid;gap:4px}
+.cf-gurl{font-size:12px;color:var(--ink-muted)}
+.cf-gtitle{font-size:18px;line-height:24px;color:#1a0dab;overflow-wrap:anywhere}
+[data-theme="dark"] .cf-gtitle{color:#8ab4f8}
+.cf-gdesc{font-size:13px;color:var(--ink-muted);overflow-wrap:anywhere}
+@media (max-width:760px){ .cf-params,.cf-adform{grid-template-columns:1fr} .choice-grid.cf-src{grid-template-columns:repeat(2,minmax(0,1fr))} .cf-inline{flex-wrap:wrap} .cf-inline .input{flex-basis:100%} }
