@@ -102,6 +102,12 @@ exports.avisosPlanificacion = onSchedule({ schedule: '0 8-21 * * *', timeZone: '
   console.log('[planificaciones]', JSON.stringify(r.map(x => ({ ...x, to: x.to ? x.to.replace(/^(.).*@/, '$1…@') : undefined, sent: x.sent ? x.sent.replace(/^(.).*@/, '$1…@') : undefined }))));
 });
 
+// Códigos promocionales: aviso por mail al Dueño 15 y 3 días antes de que termine el regalo (una vez cada aviso). Todos los días 10:23 (Córdoba).
+exports.avisosRegalo = onSchedule({ schedule: '23 10 * * *', timeZone: 'America/Argentina/Cordoba', region: 'southamerica-east1', secrets: [RESEND], timeoutSeconds: 300, memory: '256MiB', retryCount: 1 }, async () => {
+  const r = await require('./src/promo').sendExpiryAlerts({ db: getFirestore(), Timestamp, fetch: globalThis.fetch, now: () => Date.now(), resend: reminders.parseCfg(RESEND.value()) });
+  console.log('[avisosRegalo]', JSON.stringify(r.map(x => ({ ...x, to: x.to ? x.to.replace(/^(.).*@/, '$1…@') : undefined, sent: x.sent ? x.sent.replace(/^(.).*@/, '$1…@') : undefined }))));
+});
+
 // Automatizaciones reales (mail de primera compra con código de descuento). Cada hora de 8 a 21 (Córdoba).
 exports.automatizaciones = onSchedule({ schedule: '15 8-21 * * *', timeZone: 'America/Argentina/Cordoba', region: 'southamerica-east1', secrets: [RESEND], timeoutSeconds: 300, memory: '256MiB', retryCount: 1 }, async () => {
   const r = await require('./src/automations').runAutomations({ db: getFirestore(), Timestamp, fetch: globalThis.fetch, now: () => Date.now(), resend: reminders.parseCfg(RESEND.value()) });

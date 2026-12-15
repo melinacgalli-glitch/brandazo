@@ -103,7 +103,9 @@ async function bzPromoRedeem(code,btn,input){
     if(C.admin) box+=`<section class="card" style="margin-bottom:24px" id="bzadm"><div class="card-head"><div><h3>Aplicar un código a otra cuenta</h3><p class="small muted">Solo la administración de Brandazo. Buscá la cuenta por el email con el que se registró.</p></div><span class="badge">Administración</span></div>
       <div class="bz-code-row"><div class="field" style="margin:0;flex:2;min-width:200px"><label for="acmail">Email de la cuenta</label><input class="input" id="acmail" type="email" autocomplete="off" placeholder="nombre@ejemplo.com"><span class="err" role="alert"></span></div>
       <div class="field" style="margin:0;flex:1;min-width:140px"><label for="accode">Código</label><input class="input mono" id="accode" maxlength="30" autocomplete="off" value="MAPA2027"><span class="err" role="alert"></span></div>
-      <button class="btn btn-primary" id="acok">Aplicar</button></div><div id="acres" aria-live="polite"></div></section>`;
+      <button class="btn btn-primary" id="acok">Aplicar</button></div><div id="acres" aria-live="polite"></div></section>
+      <section class="card" style="margin-bottom:24px" id="bzcodes"><div class="card-head"><div><h3>Códigos promocionales</h3><p class="small muted">Creá códigos que regalan un plan por un tiempo, pausalos y mirá quién los usó.</p></div><button class="btn btn-primary btn-sm" id="bzcnew">${ic('plus')}Nuevo código</button></div>
+      <div id="bzclist" aria-live="polite"><p class="small muted">Cargando los códigos…</p></div></section>`;
     if(!box) return h;
     // Va después de la tarjeta «Plan actual»
     const i=h.indexOf('</section>'); return i<0?box+h:h.slice(0,i+10)+box+h.slice(i+10); };
@@ -121,8 +123,65 @@ async function bzPromoRedeem(code,btn,input){
         catch(e){ out.innerHTML=`<div class="alert alert-err" style="margin-top:12px">${ic('alert')}<div>${esc(e.message||'No se pudo aplicar.')}</div></div>`; }
         ab.classList.remove('is-loading'); ab.disabled=false; };
       ab.onclick=()=>run(); }
+    if($('#bzclist')){ $('#bzcnew').onclick=()=>bzCodeForm(null); bzCodesLoad(); }
   };
 })();
+
+/* Configuración › Plan › Códigos promocionales (solo administración de la plataforma): lista, alta, cambio y reporte */
+const BZ_CST={activo:['Activo','badge-ok'],pausado:['Pausado','badge-warn'],vencido:['Vencido','badge-err'],agotado:['Sin cupo','badge-err']};
+const BZ_VIA={link:'Link',codigo:'Escribió el código',admin:'Lo aplicó la administración'};
+let bzCodes=[];
+async function bzCodesLoad(){ const box=$('#bzclist'); if(!box) return;
+  try{ bzCodes=(await cuentaPost('codigos-lista',{},await C.user.getIdToken())).codes||[]; }
+  catch(e){ if(!$('#bzclist')) return; $('#bzclist').innerHTML=`<div class="alert alert-err">${ic('alert')}<div>${esc(e.message||'No se pudieron cargar los códigos.')} <button class="btn btn-sm" id="bzcretry">Reintentar</button></div></div>`; $('#bzcretry').onclick=bzCodesLoad; return; }
+  const el=$('#bzclist'); if(!el) return;
+  if(!bzCodes.length){ el.innerHTML=`<p class="small muted">Todavía no hay códigos. Creá el primero con «Nuevo código».</p>`; return; }
+  el.innerHTML=`<div class="bz-codes">${bzCodes.map(c=>{ const [lb,cl]=BZ_CST[c.state]||[c.state,'']; return `<div class="bz-crow">
+    <div class="bz-cmain"><div><b class="mono">${esc(c.code)}</b> <span class="badge ${cl}">${lb}</span></div>
+      <div class="small muted">${esc(c.origin||c.campaign||'Sin etiqueta')} · ${esc(c.planName)} por ${c.months} ${c.months===1?'mes':'meses'} · ${c.redeemByMs?'se canjea hasta el '+bzDmy(c.redeemByMs):'sin fecha límite'}</div></div>
+    <div class="bz-cnum"><b>${c.redeemed}</b><span class="small muted">${c.cap!=null?'de '+c.cap+' canjes':c.redeemed===1?'canje':'canjes'}</span></div>
+    <div class="bz-cact"><button class="btn btn-sm" data-crep="${esc(c.code)}">Reporte</button><button class="btn btn-ghost btn-sm" data-cedit="${esc(c.code)}">Editar</button></div></div>`; }).join('')}</div>`;
+  $$('[data-crep]').forEach(b=>b.onclick=()=>bzCodeReport(b.dataset.crep));
+  $$('[data-cedit]').forEach(b=>b.onclick=()=>bzCodeForm(bzCodes.find(c=>c.code===b.dataset.cedit))); }
+function bzCodeForm(c){ const ed=!!c; c=c||{plan:'emprende',months:12,status:'activo',cap:null,redeemBy:'',campaign:'',origin:''};
+  const F=(id,lb,inp,hint)=>`<div class="field"><label for="${id}">${lb}</label>${inp}${hint?`<span class="small muted">${hint}</span>`:''}<span class="err" role="alert"></span></div>`;
+  modal(ed?`Editar ${esc(c.code)}`:'Nuevo código promocional',`
+    ${F('kcode','Código',`<input class="input mono" id="kcode" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej.: VERANO27" value="${esc(c.code||'')}" ${ed?'disabled':''}>`,ed?'El código no se puede cambiar.':'Letras sin tilde, números, - o _. Es lo que la persona escribe o va en el link ?ref=.')}
+    <div class="form-grid">${F('kplan','Plan que regala',`<select class="select" id="kplan">${['emprende','equipo','pro'].map(k=>`<option value="${k}" ${c.plan===k?'selected':''}>${BZ_PNAME[k]}</option>`).join('')}</select>`)}
+    ${F('kmon','Meses de regalo',`<input class="input" id="kmon" type="number" min="1" max="36" inputmode="numeric" value="${esc(c.months)}">`,'Cuentan desde el día del canje.')}</div>
+    <div class="form-grid">${F('kby','Se puede canjear hasta',`<input class="input" id="kby" type="date" value="${esc(c.redeemBy||'')}">`,'Inclusive. Vacío: sin fecha límite.')}
+    ${F('kcap','Cupo de canjes',`<input class="input" id="kcap" type="number" min="1" inputmode="numeric" placeholder="Sin límite" value="${c.cap!=null?c.cap:''}">`,ed&&c.redeemed?`Ya tiene ${c.redeemed} canje${c.redeemed>1?'s':''}.`:'Vacío: sin límite.')}</div>
+    ${F('kcamp','Campaña',`<input class="input" id="kcamp" maxlength="120" placeholder="Ej.: Ebook Tus objetivos para 2027" value="${esc(c.campaign||'')}">`)}
+    ${F('korig','Etiqueta de origen',`<input class="input" id="korig" maxlength="120" placeholder="Ej.: Regalo Mapa 2027" value="${esc(c.origin||'')}">`,'Queda guardada en cada cuenta que lo use, para saber de dónde vino.')}
+    ${F('kst','Estado',`<select class="select" id="kst"><option value="activo" ${c.status!=='pausado'?'selected':''}>Activo: se puede canjear</option><option value="pausado" ${c.status==='pausado'?'selected':''}>Pausado: no se puede canjear</option></select>`,ed?'Pausar o cambiar los meses no toca a quienes ya lo canjearon.':'')}`,
+    `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="kok">${ed?'Guardar cambios':'Crear código'}</button>`);
+  $('#kok').onclick=async e=>{ const v=id=>$('#'+id).value.trim(), code=v('kcode').toUpperCase().replace(/\s+/g,''), b=e.currentTarget;
+    let good=fieldErr($('#kcode'),/^[A-Z0-9_-]{3,30}$/.test(code)?'':'Usá de 3 a 30 letras sin tilde, números, - o _');
+    good=fieldErr($('#kmon'),+v('kmon')>=1&&+v('kmon')<=36&&Number.isInteger(+v('kmon'))?'':'Entre 1 y 36 meses')&&good;
+    good=fieldErr($('#kcap'),v('kcap')===''||(Number.isInteger(+v('kcap'))&&+v('kcap')>=1)?'':'Un número entero, 1 o más')&&good;
+    if(!good) return;
+    b.classList.add('is-loading'); b.disabled=true;
+    try{ await cuentaPost('codigos-guardar',{isNew:!ed,code,plan:v('kplan'),months:+v('kmon'),redeemBy:v('kby'),cap:v('kcap'),campaign:v('kcamp'),origin:v('korig'),status:v('kst')},await C.user.getIdToken());
+      closeLayer(); toast(ed?`Guardamos ${code}`:`Creamos el código ${code}`); bzCodesLoad(); }
+    catch(err){ b.classList.remove('is-loading'); b.disabled=false; const t=/cupo/i.test(err.message)?'kcap':/meses/i.test(err.message)?'kmon':/fecha/i.test(err.message)?'kby':'kcode'; fieldErr($('#'+t),err.message||'No se pudo guardar.'); } };
+}
+async function bzCodeReport(code){
+  modal(`Reporte de ${esc(code)}`,`<p class="small muted">Cargando…</p>`,`<button class="btn" data-close>Cerrar</button>`,{cls:'modal-lg'});
+  let j; try{ j=await cuentaPost('codigos-reporte',{code},await C.user.getIdToken()); }
+  catch(e){ const mb=$('#layer .modal-body'); if(mb) mb.innerHTML=`<div class="alert alert-err">${ic('alert')}<div>${esc(e.message||'No se pudo cargar el reporte.')}</div></div>`; return; }
+  const mb=$('#layer .modal-body'); if(!mb) return; const T=j.totals;
+  const st=(n,l)=>`<div class="stat"><div class="k">${l}</div><div class="v">${n}</div></div>`;
+  mb.innerHTML=`<p class="small muted" style="margin-bottom:12px">${esc(j.origin||j.campaign||j.code)} · ${esc(j.planName)} por ${j.months} meses</p>
+    <div class="stat-grid bz-rstats">${st(T.total,'Canjes')}${st(T.vigentes,'Con el regalo vigente')}${st(T.pagan,'Ya pagan un plan')}</div>
+    ${T.total?`<p class="small muted" style="margin-top:8px">Cómo llegaron: ${T.porLink} por el link · ${T.porCodigo} escribieron el código · ${T.porAdmin} los aplicó la administración</p>`:''}
+    ${j.rows.length?`<div class="table-wrap bz-rep" style="margin-top:16px"><table class="t"><thead><tr><th>Cuenta</th><th>Cómo llegó</th><th>Canje</th><th>Vence</th><th>Hoy</th></tr></thead><tbody>${j.rows.map(r=>`<tr>
+      <td class="bz-rc"><b>${esc(r.tenantName)}</b><div class="small muted">${esc(r.email)}</div></td><td class="small" data-l="Cómo llegó">${esc(BZ_VIA[r.via]||r.via||'—')}</td>
+      <td class="small" data-l="Canje">${r.atMs?bzDmy(r.atMs):'—'}</td><td class="small" data-l="Vence">${r.endsAtMs?bzDmy(r.endsAtMs):'—'}${r.daysLeft&&r.daysLeft<=15?` <span class="muted">(${r.daysLeft} día${r.daysLeft>1?'s':''})</span>`:''}</td>
+      <td class="small" data-l="Hoy">${esc(r.now)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="small muted" style="margin-top:16px">Todavía nadie usó este código.</p>`}`;
+  const ft=$('#layer .modal-foot'); if(ft&&j.rows.length){ ft.insertAdjacentHTML('afterbegin',`<button class="btn" id="bzrcsv">${ic('download')}Descargar CSV</button>`);
+    $('#bzrcsv').onclick=()=>downloadCsv(`codigo-${j.code.toLowerCase()}.csv`,[['Código','Origen','Cuenta','Email','Cómo llegó','Fecha de canje','Vence','Días que faltan','Hoy']]
+      .concat(j.rows.map(r=>[j.code,j.origin,r.tenantName,r.email,BZ_VIA[r.via]||r.via||'',r.atMs?bzDmy(r.atMs):'',r.endsAtMs?bzDmy(r.endsAtMs):'',r.daysLeft||0,r.now]))); }
+}
 
 /* Puede que la pantalla ya se haya dibujado antes de cargar este archivo (registro abierto desde el link): se vuelve a dibujar */
 render();

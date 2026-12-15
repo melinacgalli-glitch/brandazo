@@ -103,3 +103,69 @@ test('una persona no lo usa en dos empresas', async () => {
   const r = await post('codigo', { tenantId: 'nueva-2', code: 'MAPA2027' }, await tok('nueva@promo.test'));
   assert.strictEqual(r.status, 409); assert.match((await r.json()).error.message, /otra empresa/);
 });
+
+test('administración de códigos: alta, cambio, validaciones y solo para la administración', async () => {
+  const a = await tok('admin@brandazo.test');
+  assert.strictEqual((await post('codigos-lista', {}, await tok('vieja@promo.test'))).status, 403);
+  const bad = await post('codigos-guardar', { isNew: true, code: 'Ñ!', plan: 'emprende', months: 3 }, a); assert.strictEqual(bad.status, 400);
+  assert.strictEqual((await post('codigos-guardar', { isNew: true, code: 'X1X', plan: 'gratis', months: 3 }, a)).status, 400);
+  assert.strictEqual((await post('codigos-guardar', { isNew: true, code: 'X1X', plan: 'emprende', months: 0 }, a)).status, 400);
+  const ok = await post('codigos-guardar', { isNew: true, code: ' verano27 ', plan: 'equipo', months: 3, redeemBy: '2027-03-31', cap: 50, campaign: 'Verano', origin: '<b>Promo verano</b>' }, a);
+  assert.strictEqual(ok.status, 200, await ok.clone().text());
+  const c = (await db.doc('promoCodes/VERANO27').get()).data();
+  assert.strictEqual(c.plan, 'equipo'); assert.strictEqual(c.months, 3); assert.strictEqual(c.cap, 50); assert.strictEqual(c.status, 'activo'); assert.strictEqual(c.redeemed, 0);
+  assert.strictEqual(c.origin, 'bPromo verano/b'); assert.strictEqual(c.redeemBy.toDate().toISOString(), '2027-04-01T02:59:59.999Z'); assert.strictEqual(c.createdBy, 'admin@brandazo.test');
+  assert.strictEqual((await post('codigos-guardar', { isNew: true, code: 'VERANO27', plan: 'equipo', months: 3 }, a)).status, 409);
+  // Pausar sin tocar el contador; cupo menor que los canjes: no
+  await db.doc('promoCodes/VERANO27').update({ redeemed: 4 });
+  assert.strictEqual((await post('codigos-guardar', { code: 'VERANO27', plan: 'equipo', months: 3, cap: 2 }, a)).status, 400);
+  assert.strictEqual((await post('codigos-guardar', { code: 'VERANO27', plan: 'equipo', months: 6, cap: '', status: 'pausado', campaign: 'Verano' }, a)).status, 200);
+  const c2 = (await db.doc('promoCodes/VERANO27').get()).data(); assert.strictEqual(c2.status, 'pausado'); assert.strictEqual(c2.redeemed, 4); assert.strictEqual(c2.cap, null); assert.strictEqual(c2.months, 6);
+  assert.strictEqual((await post('codigo-ver', { code: 'VERANO27' })).status, 409);
+  const l = await (await post('codigos-lista', {}, a)).json();
+  const v = l.codes.find(x => x.code === 'VERANO27'); assert.strictEqual(v.state, 'pausado'); assert.strictEqual(v.redeemed, 4);
+  assert.strictEqual(l.codes.find(x => x.code === 'VIEJO').state, 'vencido'); assert.strictEqual(l.codes.find(x => x.code === 'CUPO1').state, 'agotado');
+});
+
+test('reporte por código: cada canje con la empresa, cómo llegó y en qué está hoy', async () => {
+  const a = await tok('admin@brandazo.test');
+  assert.strictEqual((await post('codigos-reporte', { code: 'MAPA2027' }, await tok('vieja@promo.test'))).status, 403);
+  // Una de las cuentas pasó a pagar
+  await db.doc('tenants/manual-co').update({ planStatus: 'activo', plan: 'equipo' });
+  const r = await post('codigos-reporte', { code: 'mapa2027' }, a); assert.strictEqual(r.status, 200, await r.clone().text());
+  const j = await r.json();
+  assert.strictEqual(j.totals.total, 3); assert.strictEqual(j.totals.pagan, 1); assert.strictEqual(j.totals.vigentes, 2);
+  assert.strictEqual(j.totals.porLink, 1); assert.strictEqual(j.totals.porCodigo, 1); assert.strictEqual(j.totals.porAdmin, 1);
+  const m = j.rows.find(x => x.tenantId === 'manual-co'); assert.strictEqual(m.now, 'Paga el plan Equipo'); assert.strictEqual(m.email, 'manual@promo.test');
+  assert.ok(j.rows.find(x => x.tenantId === 'vieja-co').daysLeft > 360);
+  assert.strictEqual((await post('codigos-reporte', { code: 'NOEXISTE' }, a)).status, 404);
+});
+
+test('avisos de vencimiento: 15 y 3 días antes, al Dueño, una sola vez cada uno', async () => {
+  const sent = []; const fetch = async (url, o) => { const b = JSON.parse(o.body); if (b.to[0] === 'aviso@promo.test') sent.push(b); // las otras cuentas del test también tienen el regalo
+ return { ok: true, status: 200, json: async () => ({ id: 'm' + sent.length }) }; };
+  const T = db.doc('tenants/aviso-co'), end = Date.parse('2027-12-16T02:59:59.999Z'); // vence el 15/12/2027 (fin del día en Córdoba)
+  await T.set({ name: 'Aviso Co', ownerUid: 'p-av', plan: 'emprende', planStatus: 'regalo', planEndsAt: admin.firestore.Timestamp.fromMillis(end),
+    promo: { code: 'MAPA2027', origin: 'Regalo Mapa 2027', plan: 'emprende', months: 12 } });
+  await T.collection('members').doc('p-av').set({ uid: 'p-av', email: 'aviso@promo.test', name: 'Ana Pérez', role: 'Dueño' });
+  await T.collection('members').doc('p-x').set({ uid: 'p-x', email: 'otra@promo.test', name: 'Otra', role: 'Contenido' });
+  const run = iso => promo.sendExpiryAlerts({ db, Timestamp: admin.firestore.Timestamp, fetch, now: () => Date.parse(iso), resend: { apiKey: 're_test', from: 'Brandazo <avisos@brandazo.com.ar>' } });
+  const mine = r => r.filter(x => x.tid === 'aviso-co');
+  assert.deepStrictEqual(mine(await run('2026-11-29T13:23:00Z')), []); // 17 días antes: nada (es el año anterior al vencimiento real del test)
+  assert.deepStrictEqual(mine(await run('2027-11-30T13:23:00Z')), []); // 16 días: todavía no
+  let r = mine(await run('2027-12-01T13:23:00Z')); assert.strictEqual(r[0].which, 'd15'); assert.strictEqual(r[0].sent, 'aviso@promo.test');
+  assert.strictEqual(sent.length, 1); assert.strictEqual(sent[0].to[0], 'aviso@promo.test'); assert.strictEqual(sent[0].subject, 'Tu regalo Emprendé termina en 15 días');
+  assert.match(sent[0].html, /15\/12\/2027/); assert.match(sent[0].html, /Hola Ana/); assert.match(sent[0].html, /config\/plan/);
+  r = mine(await run('2027-12-02T13:23:00Z')); assert.strictEqual(r[0].skipped, 'ya enviado'); assert.strictEqual(sent.length, 1);
+  r = mine(await run('2027-12-13T13:23:00Z')); assert.strictEqual(r[0].which, 'd3'); assert.strictEqual(sent.length, 2); assert.strictEqual(sent[1].subject, 'Tu regalo Emprendé termina en 3 días');
+  await run('2027-12-14T13:23:00Z'); assert.strictEqual(sent.length, 2);
+  assert.deepStrictEqual(mine(await run('2027-12-16T13:23:00Z')), []); // ya venció: no avisa
+  // Si pasó a pagar, no se le avisa
+  await T.update({ planStatus: 'activo' }); await T.collection('planAlerts').doc('promo-MAPA2027-d3').delete();
+  assert.deepStrictEqual(mine(await run('2027-12-13T13:23:00Z')), []);
+  const log = (await T.collection('planAlerts').doc('promo-MAPA2027-d15').get()).data(); assert.strictEqual(log.kind, 'regalo-d15'); assert.strictEqual(log.to, 'aviso@promo.test');
+  // Sin el envío configurado no se marca como enviado
+  await T.update({ planStatus: 'regalo' });
+  const nc = mine(await promo.sendExpiryAlerts({ db, Timestamp: admin.firestore.Timestamp, fetch, now: () => Date.parse('2027-12-13T13:23:00Z'), resend: {} }));
+  assert.strictEqual(nc[0].skipped, 'falta configurar el envío'); assert.ok(!(await T.collection('planAlerts').doc('promo-MAPA2027-d3').get()).exists);
+});

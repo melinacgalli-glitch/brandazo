@@ -38,7 +38,7 @@ async function limit(deps, email) {
 }
 
 async function handleAccount(req, res, deps) {
-  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar|unirse|codigo-ver|codigo|codigo-admin)\/?$/);
+  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar|unirse|codigo-ver|codigo|codigo-admin|codigos-lista|codigos-guardar|codigos-reporte)\/?$/);
   try {
     if (m && /^codigo/.test(m[1])) { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(200).json(await promoRoute(m[1], req, deps)); }
     if (m && m[1] === 'invitar') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await invite(req, deps)); }
@@ -120,7 +120,10 @@ async function createCompany(req, deps) {
 /* Códigos promocionales (src/promo.js)
    POST /api/v1/cuenta/codigo-ver   {code}                    → qué da el código (sin sesión; no canjea)
    POST /api/v1/cuenta/codigo       {tenantId, code}          → canje desde Configuración › Plan (Dueño o Admin)
-   POST /api/v1/cuenta/codigo-admin {email, code, tenantId?}  → la administradora de la plataforma lo aplica a la empresa de esa persona */
+   POST /api/v1/cuenta/codigo-admin {email, code, tenantId?}  → la administradora de la plataforma lo aplica a la empresa de esa persona
+   POST /api/v1/cuenta/codigos-lista {}                        → códigos con su contador (administración)
+   POST /api/v1/cuenta/codigos-guardar {code, isNew, plan, months, redeemBy, cap, campaign, origin, status} → alta o cambio (administración)
+   POST /api/v1/cuenta/codigos-reporte {code}                  → canjes del código y en qué está cada cuenta hoy (administración) */
 async function promoRoute(kind, req, deps) {
   const b = req.body || {};
   if (kind === 'codigo-ver') return promo.info(deps.db, b.code, deps.now());
@@ -135,9 +138,13 @@ async function promoRoute(kind, req, deps) {
     if (!me.exists || !R.can(me.data().role, 'empresa')) throw new HttpError(403, 'FORBIDDEN', 'Solo el Dueño o un Admin pueden cargar un código.');
     return promo.redeem(deps, { tid, uid: user.uid, email: user.email, raw: b.code, via: 'codigo', byName: me.data().name || user.email });
   }
-  // codigo-admin
+  // Desde acá, solo la administración de la plataforma (config/platform.admins)
   const plat = await deps.db.doc('config/platform').get();
   if (!(plat.exists && (plat.data().admins || []).map(x => String(x).toLowerCase()).includes(user.email.toLowerCase()))) throw new HttpError(403, 'FORBIDDEN', 'Solo la administración de Brandazo puede hacer esto.');
+  if (kind === 'codigos-lista') return promo.adminList(deps.db, deps.now());
+  if (kind === 'codigos-guardar') return promo.adminSave(deps, b, user.email);
+  if (kind === 'codigos-reporte') return promo.report(deps.db, b.code, deps.now());
+  // codigo-admin
   const email = String(b.email || '').trim().toLowerCase();
   if (!emailOk(email)) throw new HttpError(400, 'BAD_EMAIL', 'Revisá el formato del email.');
   let target; try { target = await deps.auth.getUserByEmail(email); } catch { throw new HttpError(404, 'NO_USER', 'No hay ninguna cuenta de Brandazo con ese email.'); }

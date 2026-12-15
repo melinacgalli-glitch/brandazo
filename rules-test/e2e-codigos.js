@@ -1,4 +1,4 @@
-// Códigos promocionales · etapa 1 (MAPA2027): link de la landing → registro → «Creá tu empresa» con el regalo aplicado;
+// Códigos promocionales · etapas 1 y 2 (MAPA2027): link de la landing → registro → «Creá tu empresa» con el regalo aplicado;
 // cuenta que ya existía lo carga en Configuración › Plan; la administración lo aplica buscando por mail; vencimiento y avisos.
 // Con el servidor de verdad (emuladores) y clics reales.
 // Desde la raíz, con el sitio en 8412: firebase emulators:exec --only functions,auth,firestore --project brandazo "node rules-test/e2e-codigos.js"
@@ -155,6 +155,52 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
   await page.setViewportSize({ width: 390, height: 844 }); await page.reload(); await page.waitForSelector('#acmail', { timeout: 20000 });
   ok(await noOverflow(page), 'Plan de la administración sin desbordes en celular');
   const code = (await getDoc('promoCodes/MAPA2027')).fields; ok(code.redeemed.integerValue === '4', 'el código cuenta 4 canjes: ' + code.redeemed.integerValue);
+
+  console.log('7 · Administración: crear, editar y reportar códigos');
+  await page.setViewportSize({ width: 1280, height: 900 }); await page.reload(); await page.waitForSelector('#bzclist .bz-crow', { timeout: 20000 });
+  let lt = await page.textContent('#bzclist');
+  ok(/MAPA2027/.test(lt) && /Regalo Mapa 2027/.test(lt) && /Emprendé por 12 meses/.test(lt), 'la lista muestra MAPA2027 con su origen, plan y meses');
+  const rowOf = async c => page.$eval(`[data-crep="${c}"]`, b => b.closest('.bz-crow').textContent.replace(/\s+/g, ' '));
+  ok(/4\s*canjes/.test(await rowOf('MAPA2027')) && /Activo/.test(await rowOf('MAPA2027')), 'MAPA2027: activo con 4 canjes');
+  ok(/Vencido/.test(await rowOf('VIEJO')), 'un código pasado de fecha figura como Vencido');
+  await page.click('#bzcnew'); await page.waitForSelector('#kcode');
+  await page.click('#kok'); ok(/3 a 30/.test(await page.textContent('#layer')), 'sin código no deja crear y explica el formato');
+  await page.fill('#kcode', 'mapa2027'); await page.click('#kok'); await page.waitForFunction(() => /Ya existe/.test(document.querySelector('#layer').textContent), null, { timeout: 10000 }).catch(() => {});
+  ok(/Ya existe un código MAPA2027/.test(await page.textContent('#layer')), 'no deja crear un código que ya existe (no se pisa)');
+  await page.fill('#kcode', 'verano27'); await page.selectOption('#kplan', 'equipo'); await page.fill('#kmon', '3'); await page.fill('#kby', '2027-03-31'); await page.fill('#kcap', '10');
+  await page.fill('#kcamp', 'Promo de verano'); await page.fill('#korig', 'Verano 2027');
+  await page.click('#kok'); await page.waitForFunction(() => !document.querySelector('#kcode') && /VERANO27/.test((document.querySelector('#bzclist') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  const v = (await getDoc('promoCodes/VERANO27') || {}).fields || {};
+  ok(v.plan && v.plan.stringValue === 'equipo' && v.months.integerValue === '3' && v.cap.integerValue === '10' && v.origin.stringValue === 'Verano 2027' && v.status.stringValue === 'activo' && v.redeemBy.timestampValue.startsWith('2027-04-01T02:59:59'), 'crea VERANO27: Equipo 3 meses, cupo 10, canje hasta el 31/03/2027 (fin del día en Córdoba)');
+  ok(/de 10 canjes/.test(await rowOf('VERANO27')), 'la lista muestra el cupo');
+  const vv = await fetch(FN + '/codigo-ver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'VERANO27' }) }); ok(vv.status === 200, 'el código nuevo ya se puede usar');
+  await page.click('[data-cedit="VERANO27"]'); await page.waitForSelector('#kst');
+  ok(await page.$eval('#kcode', i => i.disabled) && await page.inputValue('#kby') === '2027-03-31' && await page.inputValue('#kmon') === '3', 'Editar trae los datos y no deja cambiar el código');
+  await page.selectOption('#kst', 'pausado'); await page.click('#kok'); await page.waitForFunction(() => !document.querySelector('#kst'), null, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => /Pausado/.test((document.querySelector('[data-crep="VERANO27"]') || { closest: () => ({ textContent: '' }) }).closest('.bz-crow').textContent), null, { timeout: 10000 }).catch(() => {});
+  ok(/Pausado/.test(await rowOf('VERANO27')), 'pausar lo muestra Pausado');
+  ok((await fetch(FN + '/codigo-ver', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'VERANO27' }) })).status === 409, 'pausado ya no se puede canjear');
+  ok((await getDoc('promoCodes/MAPA2027')).fields.redeemed.integerValue === '4', 'editar otro código no toca los canjes de MAPA2027');
+  // Reporte
+  await page.click('[data-crep="MAPA2027"]'); await page.waitForSelector('#layer table.t', { timeout: 15000 });
+  const rt = (await page.textContent('#layer')).replace(/\s+/g, ' ');
+  ok(/Canjes\s*4/.test(rt) && /Con el regalo vigente\s*3/.test(rt) && /Ya pagan un plan\s*0/.test(rt) && /1 por el link · 2 escribieron el código · 1 los aplicó la administración/.test(rt) && /Terminó el regalo: plan Gratis/.test(rt), 'reporte: 4 canjes, 3 vigentes (a una ya se le terminó), 0 pagan, y cómo llegaron');
+  ok(/Gratis Co/.test(rt) && /gratis@codigos\.test/.test(rt) && /Lo aplicó la administración/.test(rt) && /Link Co/.test(rt), 'reporte: cada cuenta con su mail y cómo llegó');
+  await wait(500); await shot(page, '8-reporte');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#bzrcsv')]);
+  const csv = require('fs').readFileSync(await dl.path(), 'utf8');
+  ok(dl.suggestedFilename() === 'codigo-mapa2027.csv' && csv.split('\n').length === 5 && /"Gratis Co";"gratis@codigos\.test";"Lo aplicó la administración"/.test(csv) && /Fecha de canje/.test(csv), 'Descargar CSV baja las 4 cuentas con sus datos');
+  await page.setViewportSize({ width: 390, height: 844 }); await wait(300);
+  ok(await noOverflow(page), 'reporte sin desbordes en celular'); await shot(page, '9-reporte-cel');
+  await page.$eval('#layer .modal-foot [data-close]', x => x.click()); await page.$eval('[data-cedit="MAPA2027"]', x => x.click()); await page.waitForSelector('#kst');
+  ok(await noOverflow(page), 'formulario del código sin desbordes en celular'); await shot(page, '10-form-cel');
+  await page.$eval('#layer .modal-foot [data-close]', x => x.click()); await wait(300);
+  ok(await noOverflow(page), 'lista de códigos sin desbordes en celular');
+  await page.context().close();
+  page = await ctx(); await login(page, 'gratis@codigos.test'); await page.goto(BASE + '#/app/config/plan'); await page.waitForSelector('.card', { timeout: 20000 }); await wait(800);
+  ok(!(await page.$('#bzcodes')) && !(await page.$('#acmail')), 'una cuenta común no ve la administración de códigos');
+  const forb = await page.evaluate(async () => { try { await cuentaPost('codigos-lista', {}, await C.user.getIdToken()); return 'pasó'; } catch (e) { return e.message; } });
+  ok(/Solo la administración/.test(forb), 'y el servidor se lo rechaza aunque lo intente a mano');
   await page.context().close();
 
   ok(!errs.length, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
