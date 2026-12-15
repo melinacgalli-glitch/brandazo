@@ -1264,3 +1264,13 @@ input[type=date],input[type=time]{cursor:pointer}
 .bz-promo .hint svg{width:16px;height:16px;flex:none}
 .bz-code-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
 .bz-code-row .btn{flex:none}
+
+/* ---------- Campañas: crear desde el archivo de Meta o Google ---------- */
+.cf-new{font-size:12px;font-weight:600;color:var(--magenta-text)}
+.cf-newbox{padding:16px;margin-top:12px;background:var(--surface-sunken)}
+.cf-idle{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;color:var(--ink-muted)}
+.cf-asg td:last-child{min-width:200px}
+.cf-asg .select{width:100%}
+.cf-imphint{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin-bottom:16px;border:1px dashed var(--line-strong);border-radius:10px;color:var(--ink-muted)}
+.cf-imphint svg{width:16px;height:16px;flex:none}
+.cf-imphint .btn{margin-left:auto}

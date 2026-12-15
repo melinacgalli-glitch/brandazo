@@ -73,7 +73,7 @@ function campForm(c){
   const unitSel=()=>`<div class="field"><label for="wb">Unidad de negocio</label><select class="select" id="wb">${S.brands.map(b=>`<option ${b.name===d.brand&&!newUnit?'selected':''}>${esc(b.name)}</option>`).join('')}${cfCanAddUnit()?`<option value="__new" ${newUnit?'selected':''}>+ Nueva unidad de negocio…</option>`:''}</select>${!cfCanAddUnit()?'<span class="hint">Para sumar otra unidad, pedíselo al Dueño o a un Admin.</span>':''}<span class="err" role="alert"></span></div>`;
   const newUnitBox=()=>newUnit?`<div class="cf-newunit card"><div class="field" style="margin:0"><label for="wnu">Nombre de la unidad nueva</label><div class="cf-inline"><input class="input" id="wnu" maxlength="60" placeholder="Ej.: Estudio Lunar"><button type="button" class="btn btn-primary" id="wnuok">Crear unidad</button></div><span class="hint">Una marca o línea de negocio de esta empresa. Después la podés editar en Configuración.</span><span class="err" role="alert"></span></div></div>`:'';
   const draw=()=>{ modal(`${edit?'Editar campaña':'Nueva campaña'} · ${steps[step]}`,`<div class="stepper">${steps.map((_,i)=>`<span class="${i<=step?'on':''}"></span>`).join('')}</div>${
-   step===0?`${F('wn','Nombre',`value="${esc(d.name)}" maxlength="120" placeholder="Ej.: Lanzamiento · Google búsqueda"`)}<div class="form-grid">${unitSel()}<div class="field"><label for="wo">Objetivo de la campaña</label><select class="select" id="wo">${CF_OBJ.concat(CF_OBJ.includes(d.objective)?[]:[d.objective]).map(o=>`<option ${o===d.objective?'selected':''}>${esc(o)}</option>`).join('')}</select></div></div>${newUnitBox()}
+   step===0?`${!edit?`<div class="cf-imphint small">${ic('upload')}<span>¿Ya la tenés en Meta o Google?</span><button type="button" class="btn btn-ghost btn-sm" id="wimp">Importala desde el archivo</button></div>`:''}${F('wn','Nombre',`value="${esc(d.name)}" maxlength="120" placeholder="Ej.: Lanzamiento · Google búsqueda"`)}<div class="form-grid">${unitSel()}<div class="field"><label for="wo">Objetivo de la campaña</label><select class="select" id="wo">${CF_OBJ.concat(CF_OBJ.includes(d.objective)?[]:[d.objective]).map(o=>`<option ${o===d.objective?'selected':''}>${esc(o)}</option>`).join('')}</select></div></div>${newUnitBox()}
      <div class="form-grid">${F('ws','Inicio',`type="date" value="${d.start}"`)}${F('we','Fin',`type="date" value="${d.end}"`)}</div>${F('wg','Producto o segmento',`value="${esc(d.segment)}" maxlength="80" placeholder="Ej.: Plan Equipo"`)}${newUnit?'':edCampObjField(d)}`
    :step===1?`<div class="field"><span class="label">¿Dónde corre?</span><div class="choice-grid cf-src">${Object.entries(CF_SRC).map(([k,l])=>`<button type="button" class="choice" data-src="${k}" aria-pressed="${d.source===k}"><b>${l}</b></button>`).join('')}</div></div>
      ${d.source==='otra'?F('wsn','Nombre de la plataforma',`value="${esc(d.sourceName)}" maxlength="40" placeholder="Ej.: TikTok Ads, LinkedIn Ads"`):''}
@@ -90,6 +90,7 @@ function campForm(c){
    const nu=$('#wnuok'); if(nu){ const mk=()=>{ const i=$('#wnu'), v=i.value.trim(); if(!fieldErr(i,!v?'Escribí el nombre de la unidad':'')) return; const err=cfAddUnit(v); if(err) return fieldErr(i,err);
        save(); d.brand=v; d.personas=[]; d.funnel=''; d.objectiveId=''; newUnit=false; draw(); toast(`Unidad ${v} creada`); };
      nu.onclick=mk; $('#wnu').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); mk(); } }; }
+   const wi=$('#wimp'); if(wi) wi.onclick=()=>{ layerDirty=false; closeLayer(); campImport(null); };
    const back=$('#back'); if(back) back.onclick=()=>{save();step--;draw()};
    $('#ok').onclick=()=>{ if(!save(true)) return; if(step<2){step++;draw();return;} finish(); };
    layerDirty=true; };
@@ -200,7 +201,7 @@ campDetail=function(c){
   return `<nav class="breadcrumbs" style="margin-bottom:8px"><a href="#/app/campanas">Campañas</a>${ic('chevr')}<span>${esc(c.name)}</span></nav>
   <div class="camp-head"><div><h1>${esc(c.name)}</h1><div class="small muted" style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="${campBadge(c.status)}">${c.status}</span><span><i class="sdot" style="background:${brandOf(c.brand).color};display:inline-block"></i> ${esc(c.brand)}</span>· ${esc(cfSrcName(c))} · ${c.type} · Objetivo: ${esc(c.objective)} · ${fdate(c.start)} → ${fdate(c.end)} ${cfYear(c.end)}</div></div>
   <div class="cf-head-acts">${c.status==='Activa'?`<button class="btn" id="pause">Pausar</button>`:c.status==='Pausada'?`<button class="btn" id="resume">Reanudar</button>`:c.status==='Borrador'?`<button class="btn" id="cfactivate">Activar</button>`:''}${canE?`<button class="btn" id="cfedit">${ic('edit')} Editar</button>`:''}<button class="btn" id="exp" data-ro-ok>${ic('download')} Exportar</button>${canE?`<button class="btn" id="cfdup">${ic('copy')} Duplicar</button><button class="btn cf-del" id="cfdel">${ic('trash')} Borrar</button>`:''}</div></div>
-  ${cfPixelAlert(c)}
+  ${cfPixelAlert(c)}${cfObjAlert(c)}
   <div class="stat-grid cf-stats"><div class="stat"><div class="l">Inversión</div><div class="v">${inv}</div><div class="d">${c.budget?`${spentMinor?pct(c.spent,c.budget)+'% de ':'Presupuesto '}${money(c.budget)}`:paid?'Sin presupuesto cargado':''}</div></div>
   ${cfStat('Alcance',c.m.reach?num(c.m.reach):'<span class="muted">Sin datos</span>',[c.m.impr?num(c.m.impr)+' impresiones':'',reachNote].filter(Boolean).join(' · '))}
   ${cfStat('Clics',c.m.clicks?num(c.m.clicks):'<span class="muted">Sin datos</span>',`${k.ctr?'CTR '+k.ctr.toFixed(2).replace('.',',')+'%':''}${k.cpc?' · CPC '+money(k.cpc):''}`)}
@@ -215,6 +216,21 @@ campDetail=function(c){
   <section class="card span-12"><div class="card-head"><h3>Contenidos y piezas (${conts.length})</h3><div class="cf-head-acts">${canE?`<button class="btn btn-sm" id="addcont">${ic('plus')} Agregar contenido</button>`:''}<a class="btn btn-sm btn-ghost" href="#/app/contenidos/lista">Ver en Contenidos</a></div></div>
    ${conts.length?`<div class="table-wrap"><table class="t"><thead><tr><th>Pieza</th><th>Fecha</th><th>Canal</th><th class="hide-m">Intención</th><th class="hide-m">Idea</th><th>Estado</th><th class="num hide-m">Alcance</th></tr></thead><tbody>${conts.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<tr data-open="${x.id}" style="cursor:pointer"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.format)}</div><div class="small mobile-only" style="gap:6px;align-items:center;margin-top:4px">${edIntentLabel(cNorm(x).intent)} · ${edIdeaBadge(x)}</div></td><td class="mono small">${fdate(x.date)}</td><td>${esc(x.channel)}</td><td class="hide-m">${edIntentLabel(cNorm(x).intent)}</td><td class="hide-m">${edIdeaBadge(x)}</td><td><span class="${stBadge(x.status)}">${esc(x.status)}</span></td><td class="num hide-m">${x.metrics?num(x.metrics.reach):'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><p class="small muted">Todavía no hay contenidos asociados.</p></div>'}</section></div>`+campSales(c);
 };
+
+/* Sin objetivo de venta: la campaña lo avisa (sobre todo las importadas, que llegan sin él) */
+function cfObjAlert(c){ if(c.objectiveId||!cfCanEdit()) return ''; const objs=M().objectives.filter(o=>o.brand===c.brand);
+  return `<div class="alert alert-info" style="margin-bottom:16px">${ic('target')}<div>Esta campaña todavía no está conectada a un <b>objetivo de venta</b>: sin eso no se ve cuánto aporta a tu meta. ${objs.length?`<button type="button" class="btn btn-sm" data-campobj="${c.id}" style="margin-left:8px">Elegir objetivo</button>`:`${esc(c.brand)} todavía no tiene objetivos: <a href="#/app/estrategia/okr">creá uno en Estrategia</a>.`}</div></div>`; }
+/* Asignar el objetivo estratégico a varias campañas juntas (solo las de una misma unidad comparten objetivos) */
+function campObjMany(ids){ const cs=M().campaigns.filter(c=>ids.includes(c.id)); if(!cs.length) return;
+  const units=[...new Set(cs.map(c=>c.brand))];
+  if(units.length>1) return modal('Asignar objetivo',`<p>Elegiste campañas de ${units.length} unidades (${units.map(esc).join(', ')}). Cada unidad tiene sus propios objetivos: elegí campañas de una sola unidad.</p>`,`<button class="btn btn-primary" data-close>Entendido</button>`);
+  const objs=M().objectives.filter(o=>o.brand===units[0]);
+  if(!objs.length) return modal('Asignar objetivo',`<p>${esc(units[0])} todavía no tiene objetivos. Creá uno en Estrategia y volvé.</p>`,`<button class="btn" data-close>Cerrar</button><a class="btn btn-primary" href="#/app/estrategia/okr" data-close>Ir a Estrategia</a>`);
+  modal(`Asignar objetivo a ${cs.length} campaña${cs.length>1?'s':''}`,`<div class="field"><label for="cmobj">Objetivo estratégico</label><select class="select" id="cmobj"><option value="">Elegí un objetivo</option>${objs.map(o=>`<option value="${o.id}">${esc(o.title)} · ${esc(o.period)}</option>`).join('')}</select><span class="hint">Los contenidos nuevos de cada campaña lo heredan. Los existentes no cambian.</span><span class="err" role="alert"></span></div>
+    <ul class="small cf-steps" style="margin-top:12px">${cs.slice(0,12).map(c=>`<li>${esc(c.name)}${c.objectiveId?` <span class="muted">(hoy: ${esc((objs.find(o=>o.id===c.objectiveId)||{}).title||'otro')})</span>`:''}</li>`).join('')}${cs.length>12?`<li>y ${cs.length-12} más</li>`:''}</ul>`,
+    `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="cmobok">Asignar</button>`);
+  $('#cmobok').onclick=()=>{ const v=$('#cmobj').value; if(!fieldErr($('#cmobj'),v?'':'Elegí un objetivo')) return;
+    cs.forEach(c=>{ const l=cfLive(c); l.objectiveId=v; l.objInferred=false; }); logAct(`Vinculaste ${cs.length} campaña${cs.length>1?'s':''} a un objetivo`); campSel.clear(); closeLayer(); render(); toast('Objetivo asignado'); }; }
 
 /* ---------- Cargar resultados a mano ---------- */
 function cfOverlap(c,from,to,skipId){ return (c.results||[]).filter(x=>x.id!==skipId&&!(x.to<from||x.from>to)); }
@@ -275,19 +291,25 @@ function cfParseCsv(text){
 const cfNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim();
 const CF_COLS={
   camp:[/^nombre de la campana$/,/^campaign name$/,/^campana$/,/^campaign$/],
+  campId:[/^identificador de la campana$/,/^id de la campana$/,/^campaign id$/],
+  delivery:[/^entrega de la campana$/,/^campaign delivery$/,/^estado de la campana$/,/^campaign state$/,/^campaign status$/],
   day:[/^dia$/,/^day$/,/^fecha$/,/^date$/],
-  from:[/^inicio del informe$/,/^reporting starts$/,/^inicio$/,/^starts?$/],
+  from:[/^inicio del informe$/,/^reporting starts$/],
   to:[/^fin del informe$/,/^reporting ends$/,/^finalizacion$/,/^ends?$/],
-  spend:[/^importe gastado/,/^amount spent/,/^costo$/,/^cost$/,/^coste$/,/^gasto/,/^spend/],
+  spend:[/^importe gastado/,/^monto gastado/,/^amount spent/,/^costo$/,/^cost$/,/^coste$/,/^gasto/,/^spend/],
   reach:[/^alcance$/,/^reach$/],
   impr:[/^impresiones$/,/^impressions$/,/^impr\.?$/],
   clicks:[/^clics en el enlace$/,/^link clicks$/,/^clics$/,/^clicks$/,/^clics \(todos\)$/,/^clicks \(all\)$/],
   conv:[/^resultados$/,/^results$/,/^conversiones$/,/^conversions$/],
   convLabel:[/^indicador de resultado$/,/^result indicator$/,/^tipo de resultado$/,/^result type$/],
   value:[/^valor de conversion de compras/,/^purchases conversion value/,/^valor de conv/,/^conv\. value$/,/^conversion value$/,/^valor de todas las conv/],
-  cur:[/^moneda$/,/^currency( code)?$/,/^codigo de moneda$/]
+  cur:[/^moneda$/,/^currency( code)?$/,/^codigo de moneda$/],
+  cend:[/^finalizacion$/,/^ends$/],
+  cstart:[/^inicio$/,/^starts$/],
+  budget:[/^presupuesto del conjunto de anuncios$/,/^ad set budget$/,/^presupuesto de la campana$/,/^campaign budget$/,/^presupuesto$/,/^budget$/],
+  budgetType:[/^tipo de presupuesto/,/^ad set budget type$/,/^budget type$/]
 };
-const CF_COL_LBL={camp:'Campaña',day:'Día',from:'Desde',to:'Hasta',spend:'Inversión',reach:'Alcance',impr:'Impresiones',clicks:'Clics',conv:'Resultados',convLabel:'Qué es el resultado',value:'Valor de conversiones',cur:'Moneda'};
+const CF_COL_LBL={camp:'Campaña',day:'Día',from:'Desde',to:'Hasta',spend:'Inversión',reach:'Alcance',impr:'Impresiones',clicks:'Clics',conv:'Resultados',convLabel:'Qué es el resultado',value:'Valor de conversiones',cur:'Moneda',campId:'Identificador de la campaña',delivery:'Entrega',cend:'Finalización de la campaña',cstart:'Inicio de la campaña',budget:'Presupuesto',budgetType:'Tipo de presupuesto'};
 function cfFindHeader(rows){
   for(let i=0;i<Math.min(rows.length,15);i++){ const h=rows[i].map(cfNorm); if(h.some(x=>CF_COLS.camp.some(re=>re.test(x)))&&h.some(x=>CF_COLS.spend.some(re=>re.test(x))||CF_COLS.impr.some(re=>re.test(x)))) return i; }
   return -1;
@@ -309,53 +331,97 @@ function cfToDate(v,en){ const s=cfNorm(v); if(!s) return null; let m;
   if((m=s.match(/^(\d{1,2})(?: de)? ([a-z]{3})[a-z.]*(?: de)? (\d{4})/))&&CF_MES[m[2]]) return `${m[3]}-${String(CF_MES[m[2]]).padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   if((m=s.match(/^([a-z]{3})[a-z.]* (\d{1,2}),? (\d{4})/))&&CF_MES[m[1]]) return `${m[3]}-${String(CF_MES[m[1]]).padStart(2,'0')}-${m[2].padStart(2,'0')}`;
   return null; }
-function cfMatchCamp(name,camps){ const n=cfNorm(name), sl=campSlug(name);
+/* Objetivo de la campaña sugerido según lo que mide la plataforma (se puede cambiar) */
+function cfObjFromLabel(l){ l=cfNorm(l);
+  if(/purchase|compra|venta|sales/.test(l)) return 'Ventas'; if(/lead|cliente potencial|formulario/.test(l)) return 'Leads';
+  if(/messag|mensaje|conversation/.test(l)) return 'Mensajes'; if(/registr|complete_registration|signup/.test(l)) return 'Registros';
+  if(/profile|perfil|link_click|landing|clic|click|visit|trafico|traffic/.test(l)) return 'Tráfico';
+  if(/engagement|interacc|like|video|thruplay|post/.test(l)) return 'Interacción'; if(/reach|alcance|impres/.test(l)) return 'Alcance'; return 'Tráfico'; }
+const CF_LBL_ES={profile_visit_view:'visitas al perfil',visit_instagram_profile:'visitas al perfil de Instagram',post_engagement:'interacciones con la publicación',link_click:'clics en el enlace',landing_page_view:'visitas a la página','onsite_conversion.messaging_conversation_started_7d':'conversaciones iniciadas',lead:'clientes potenciales',reach:'alcance'};
+const cfLblEs=l=>CF_LBL_ES[l]||l;
+function cfMatchCamp(name,camps,extId){ if(extId){ const byId=camps.find(c=>c.extId===extId); if(byId) return byId;
+    // Con identificador: solo el mismo nombre exacto en una campaña que todavía no tiene identificador (nada de parecidos)
+    return camps.find(c=>!c.extId&&cfNorm(c.name)===cfNorm(name))||null; } const n=cfNorm(name), sl=campSlug(name);
   return camps.find(c=>cfNorm(c.name)===n)||camps.find(c=>(c.utm||campCode(c))===sl)||camps.find(c=>{ const code=c.utm||campCode(c); return code.length>=4&&(sl.includes(code)||n.includes(code)); })||null; }
 
 function campImport(pre){
+  /* Importa resultados en campañas que ya existen y, si no existen, las crea («+ Crear campaña nueva»).
+     Cada campaña del archivo se identifica por su ID (si el archivo trae «Identificador de la campaña») o por su nombre;
+     dos filas con el mismo nombre en el mismo período son dos campañas distintas (Meta corta los nombres). */
+  if(!cfCanEdit()) return toast('Tu rol no puede cargar campañas');
   const camps=M().campaigns.filter(c=>cfPaid(c));
-  if(!camps.length) return toast('Primero creá una campaña paga');
-  const st={file:'',rows:null,hi:-1,map:{},groups:[],assign:{},rate:'',from:'',to:'',en:false};
+  const st={file:'',rows:null,hi:-1,map:{},groups:[],assign:{},obj:{},rate:'',from:'',to:'',en:false,unit:pre?pre.brand:((curBrand()||S.brands[0]||{}).name||''),src:'meta'};
   const pick=async()=>{ const files=await pickFiles(false,'.csv,.tsv,.txt,text/csv,text/tab-separated-values'); const f=files&&files[0]; if(!f) return;
     if(/\.xlsx?$/i.test(f.name)) return toast('Ese archivo es de Excel: exportalo como CSV desde la plataforma y subilo de nuevo');
     if(f.size>10*1024*1024) return toast('El archivo pesa más de 10 MB: exportá un período más corto');
     try{ const text=cfDecode(await f.arrayBuffer()), rows=cfParseCsv(text), hi=cfFindHeader(rows);
       if(hi<0){ st.file=f.name; st.rows=null; draw(`No reconocimos el archivo «${esc(f.name)}». Tiene que ser el CSV que exportás de Ads Manager (Meta) o de Google Ads, con la columna de la campaña y la del importe gastado o costo.`); return; }
-      st.file=f.name; st.rows=rows; st.hi=hi; st.map=cfAutoMap(rows[hi]); st.en=rows[hi].some(x=>/^(campaign|amount spent|cost|impressions|day)/i.test(x)); build(); draw(); }
-    catch(e){ draw('No se pudo leer el archivo. Probá exportarlo de nuevo.'); } };
+      st.file=f.name; st.rows=rows; st.hi=hi; st.map=cfAutoMap(rows[hi]); st.en=rows[hi].some(x=>/^(campaign|amount spent|cost|impressions|day)/i.test(x));
+      const sh=cfNorm(st.map.spend!=null?rows[hi][st.map.spend]:''); st.src=/gastado|spent/.test(sh)||st.map.delivery!=null?'meta':/cost|coste/.test(sh)?'google':'otra';
+      st.assign={}; st.obj={}; build(); draw(); }
+    catch(e){ console.error(e); draw('No se pudo leer el archivo. Probá exportarlo de nuevo.'); } };
   const body=()=>st.rows?st.rows.slice(st.hi+1).filter(r=>{ const cn=r[st.map.camp]; return cn&&!/^total/i.test(cfNorm(cn))&&!/^--$/.test(cn); }):[];
   const build=()=>{ const rows=body(), dec=cfDecSep(rows.map(r=>r[st.map.spend]).concat(rows.map(r=>r[st.map.value])));
     const cur=(st.map.cur!=null&&rows[0]?rows[0][st.map.cur]:null)||cfCurFromHead(st.rows[st.hi],st.map)||'ARS';
-    const g={}; rows.forEach(r=>{ const name=r[st.map.camp]; let from=st.map.day!=null?cfToDate(r[st.map.day],st.en):st.map.from!=null?cfToDate(r[st.map.from],st.en):null; let to=st.map.day!=null?from:st.map.to!=null?cfToDate(r[st.map.to],st.en):null;
-      const key=name+'|'+(from||'')+'|'+(to||''); const o=g[key]||(g[key]={name,from,to,spend:0,reach:null,impr:null,clicks:null,conv:null,value:null,label:'',n:0});
+    const g={}, seen={}, info={};
+    // Si el archivo viene desglosado por anuncio o conjunto de anuncios, la misma campaña se repite en varias filas: no son campañas distintas
+    const sub=st.rows[st.hi].map(cfNorm).some(h=>/^(nombre del (anuncio|conjunto de anuncios)|ad name|ad set name|anuncio|conjunto de anuncios|grupo de anuncios|ad group|palabra clave|keyword)$/.test(h));
+    rows.forEach(r=>{ const name=r[st.map.camp], ext=st.map.campId!=null?String(r[st.map.campId]||'').trim():'';
+      let from=st.map.day!=null?cfToDate(r[st.map.day],st.en):st.map.from!=null?cfToDate(r[st.map.from],st.en):null; let to=st.map.day!=null?from:st.map.to!=null?cfToDate(r[st.map.to],st.en):null;
+      // Sin ID: el mismo nombre dos veces en el mismo período es otra campaña con el mismo nombre
+      let gid=ext?'id:'+ext:name; if(!ext&&!sub){ const pk=name+'|'+(from||'')+'|'+(to||''); seen[pk]=(seen[pk]||0)+1; if(seen[pk]>1) gid=name+' ('+seen[pk]+')'; }
+      const key=gid+'|'+(from||'')+'|'+(to||''); const o=g[key]||(g[key]={gid,name,from,to,spend:0,reach:null,impr:null,clicks:null,conv:null,value:null,label:'',n:0});
       const add=(k,col)=>{ if(col==null) return; const v=cfToNum(r[col],dec); if(v!=null) o[k]=(o[k]||0)+v; };
       add('spend',st.map.spend); add('reach',st.map.reach); add('impr',st.map.impr); add('clicks',st.map.clicks); add('conv',st.map.conv); add('value',st.map.value);
-      if(st.map.convLabel!=null&&r[st.map.convLabel]&&!o.label) o.label=r[st.map.convLabel].replace(/^actions:/,''); o.n++; });
-    st.cur=String(cur).toUpperCase().slice(0,3); st.items=Object.values(g);
-    const names=[...new Set(st.items.map(x=>x.name))]; st.groups=names;
-    names.forEach(n=>{ if(st.assign[n]===undefined){ const m=pre&&names.length===1?pre:cfMatchCamp(n,camps); st.assign[n]=m?m.id:''; } }); };
+      if(st.map.convLabel!=null&&r[st.map.convLabel]&&r[st.map.convLabel]!=='-'&&!o.label) o.label=r[st.map.convLabel].replace(/^actions:/,''); o.n++;
+      const I=info[gid]||(info[gid]={gid,name,label:gid===name?name:name+(ext?'':' '+gid.slice(name.length).trim()),ext,dup:gid!==name&&!ext,delivery:'',cend:null,cstart:null,budget:null,budgetType:''});
+      if(st.map.delivery!=null&&r[st.map.delivery]) I.delivery=cfNorm(r[st.map.delivery]);
+      if(st.map.cend!=null){ const d=cfToDate(r[st.map.cend],st.en); if(d) I.cend=d; }
+      if(st.map.cstart!=null){ const d=cfToDate(r[st.map.cstart],st.en); if(d) I.cstart=d; }
+      if(st.map.budget!=null){ const v=cfToNum(r[st.map.budget],dec); if(v!=null) I.budget=v; } if(st.map.budgetType!=null) I.budgetType=cfNorm(r[st.map.budgetType]); });
+    st.cur=String(cur).toUpperCase().slice(0,3); st.items=Object.values(g); st.info=info;
+    // Las que tienen el mismo nombre que otra del archivo también se marcan (la primera no lleva número)
+    Object.values(info).forEach(I=>{ if(I.dup){ const f=info[I.name]; if(f) f.dupBase=true; } });
+    st.groups=Object.keys(info);
+    st.groups.forEach(gid=>{ if(st.assign[gid]!==undefined) return; const I=info[gid], its=st.items.filter(x=>x.gid===gid);
+      const m=pre&&st.groups.length===1?pre:(I.dup||I.dupBase)&&!I.ext?null:cfMatchCamp(I.name,camps,I.ext);
+      const used=its.some(x=>(x.spend||0)>0||(x.conv||0)>0||(x.impr||0)>0); I.used=used;
+      st.assign[gid]=m?m.id:used&&!pre?'__new':''; st.obj[gid]=cfObjFromLabel(its.map(x=>x.label).find(Boolean)||''); }); };
   const needDates=()=>st.items&&st.items.some(x=>!x.from||!x.to);
-  const plan=()=>{ const out={}; (st.items||[]).forEach(x=>{ const cid=st.assign[x.name]; if(!cid) return; const from=x.from||st.from, to=x.to||st.to; if(!from||!to) return;
-      const k=cid+'|'+from+'|'+to; const o=out[k]||(out[k]={cid,from,to,spend:0,reach:null,impr:null,clicks:null,conv:null,value:null,label:''}); ['spend','reach','impr','clicks','conv','value'].forEach(f=>{ if(x[f]!=null) o[f]=(o[f]||0)+x[f]; }); if(!o.label) o.label=x.label; });
+  const newOnes=()=>st.groups.filter(g=>st.assign[g]==='__new');
+  const plan=()=>{ const out={}; (st.items||[]).forEach(x=>{ const cid=st.assign[x.gid]; if(!cid) return; const from=x.from||st.from, to=x.to||st.to; if(!from||!to) return;
+      const k=cid+'|'+(cid==='__new'?x.gid:'')+'|'+from+'|'+to; const o=out[k]||(out[k]={cid,gid:x.gid,from,to,spend:0,reach:null,impr:null,clicks:null,conv:null,value:null,label:''}); ['spend','reach','impr','clicks','conv','value'].forEach(f=>{ if(x[f]!=null) o[f]=(o[f]||0)+x[f]; }); if(!o.label) o.label=x.label; });
     return Object.values(out); };
+  const nameOf=x=>x.cid==='__new'?st.info[x.gid].label:(camps.find(k=>k.id===x.cid)||{}).name||'';
   const prevHtml=()=>{ const ok=st.rows&&st.items, p=ok?plan():[], rate=st.cur==='ARS'?1:+st.rate||0;
-    return ok?(p.length?`<h4 style="margin:16px 0 8px">Vista previa</h4><div class="table-wrap"><table class="t"><thead><tr><th>Campaña</th><th>Período</th><th class="num">Inversión</th><th class="num hide-m">Impr.</th><th class="num">Clics</th><th class="num">Resultados</th></tr></thead><tbody>${p.slice(0,60).map(x=>{ const c=camps.find(k=>k.id===x.cid), rep=cfOverlap(c,x.from,x.to).length; return `<tr><td class="small"><b>${esc(c.name)}</b>${rep?`<div class="cf-rep">Reemplaza ${rep} carga${rep>1?'s':''} anterior${rep>1?'es':''}</div>`:''}</td><td class="small">${cfRange(x.from,x.to)}</td><td class="num">${rate?evMoney(Math.round(x.spend*rate*100)):'—'}</td><td class="num hide-m">${x.impr!=null?num(x.impr):'—'}</td><td class="num">${x.clicks!=null?num(x.clicks):'—'}</td><td class="num">${x.conv!=null?num(x.conv):'—'}</td></tr>`; }).join('')}</tbody></table></div>${p.length>60?`<p class="small muted">Y ${p.length-60} períodos más.</p>`:''}`
-      :`<p class="small muted" style="margin-top:12px">${st.groups.length?'Elegí a qué campaña va cada fila del archivo'+(needDates()?' y el período':'')+'.':'El archivo no tiene filas de campañas.'}</p>`):'' };
+    return ok?(p.length?`<h4 style="margin:16px 0 8px">Vista previa</h4><div class="table-wrap"><table class="t"><thead><tr><th>Campaña</th><th>Período</th><th class="num">Inversión</th><th class="num hide-m">Impr.</th><th class="num">Clics</th><th class="num">Resultados</th></tr></thead><tbody>${p.slice(0,60).map(x=>{ const c=x.cid==='__new'?null:camps.find(k=>k.id===x.cid), rep=c?cfOverlap(c,x.from,x.to).length:0; return `<tr><td class="small"><b>${esc(nameOf(x))}</b>${x.cid==='__new'?'<div class="cf-new">Campaña nueva</div>':''}${rep?`<div class="cf-rep">Reemplaza ${rep} carga${rep>1?'s':''} anterior${rep>1?'es':''}</div>`:''}</td><td class="small">${cfRange(x.from,x.to)}</td><td class="num">${rate?evMoney(Math.round(x.spend*rate*100)):'—'}</td><td class="num hide-m">${x.impr!=null?num(x.impr):'—'}</td><td class="num">${x.clicks!=null?num(x.clicks):'—'}</td><td class="num">${x.conv!=null?num(x.conv):'—'}</td></tr>`; }).join('')}</tbody></table></div>${p.length>60?`<p class="small muted">Y ${p.length-60} períodos más.</p>`:''}`
+      :`<p class="small muted" style="margin-top:12px">${st.groups.length?'Elegí qué hacer con cada campaña del archivo'+(needDates()?' y el período':'')+'.':'El archivo no tiene filas de campañas.'}</p>`):'' };
+  const btnTxt=p=>{ const n=newOnes().length, upd=new Set(p.filter(x=>x.cid!=='__new').map(x=>x.cid)).size; return !p.length?'Importar':n&&upd?`Crear ${n} y actualizar ${upd}`:n?`Crear ${n} campaña${n>1?'s':''}`:`Importar ${p.length} período${p.length===1?'':'s'}`; };
   const draw=(err)=>{
-    const ok=st.rows&&st.items;
+    const ok=st.rows&&st.items, nNew=ok?newOnes().length:0, idle=ok?st.groups.filter(g=>!st.info[g].used&&st.assign[g]==='').length:0;
     const mapUi=ok?`<details class="cf-map"><summary class="small">Columnas reconocidas: ${Object.keys(CF_COL_LBL).filter(k=>st.map[k]!=null).map(k=>CF_COL_LBL[k]).join(', ')||'ninguna'} · <b>cambiar</b></summary><div class="form-grid" style="margin-top:8px">${Object.keys(CF_COL_LBL).map(k=>`<div class="field"><label for="cm-${k}">${CF_COL_LBL[k]}</label><select class="select sm" id="cm-${k}" data-cm="${k}"><option value="">—</option>${st.rows[st.hi].map((h,i)=>`<option value="${i}" ${st.map[k]===i?'selected':''}>${esc(h)}</option>`).join('')}</select></div>`).join('')}</div></details>`:'';
-    const asg=ok?`<div class="table-wrap" style="margin-top:12px"><table class="t"><thead><tr><th>En el archivo</th><th>Campaña en Brandazo</th></tr></thead><tbody>${st.groups.map((n,i)=>`<tr><td class="small"><b>${esc(n)}</b><div class="muted">${st.items.filter(x=>x.name===n).length} fila${st.items.filter(x=>x.name===n).length>1?'s':''}</div></td><td><label class="sr" for="ca-${i}">Campaña para ${esc(n)}</label><select class="select sm" id="ca-${i}" data-ca="${i}"><option value="">No importar</option>${camps.map(c=>`<option value="${c.id}" ${st.assign[n]===c.id?'selected':''}>${esc(c.name)} · ${esc(c.brand)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div>`:'';
+    const newBox=ok&&nNew?`<div class="cf-newbox card"><div class="form-grid"><div class="field" style="margin:0"><label for="ciunit">Unidad de negocio de las campañas nuevas</label>${S.brands.length?`<select class="select" id="ciunit">${S.brands.map(b=>`<option ${b.name===st.unit?'selected':''}>${esc(b.name)}</option>`).join('')}</select>`:`<div class="small" style="color:var(--danger)">Primero creá una unidad de negocio (Configuración → Marcas).</div>`}<span class="err" role="alert"></span></div>
+      <div class="field" style="margin:0"><label for="cisrc">Plataforma</label><select class="select" id="cisrc">${['meta','google','otra'].map(k=>`<option value="${k}" ${st.src===k?'selected':''}>${CF_SRC[k]}</option>`).join('')}</select></div></div>
+      <p class="small muted" style="margin-top:8px">${st.map.cstart==null&&st.map.day==null?`El archivo no trae cuándo empezó cada campaña: como inicio va el del informe${(st.items[0]||{}).from?' ('+cfDateFull(st.items[0].from)+')':''}. Lo podés corregir en «Editar». `:''}El objetivo de venta (objetivo estratégico) se lo asignás después, en cada campaña o a varias juntas desde el listado.</p></div>`:'';
+    const sel=(g,i)=>`<label class="sr" for="ca-${i}">Qué hacer con ${esc(st.info[g].label)}</label><select class="select sm" id="ca-${i}" data-ca="${i}"><option value="">No importar</option><option value="__new" ${st.assign[g]==='__new'?'selected':''}>+ Crear campaña nueva</option>${camps.length?`<optgroup label="Sumar a una que ya existe">${camps.map(c=>`<option value="${c.id}" ${st.assign[g]===c.id?'selected':''}>${esc(c.name)} · ${esc(c.brand)}</option>`).join('')}</optgroup>`:''}</select>
+      ${st.assign[g]==='__new'?`<label class="sr" for="co-${i}">Objetivo de ${esc(st.info[g].label)}</label><select class="select sm" id="co-${i}" data-co="${i}" style="margin-top:6px">${CF_OBJ.map(o=>`<option ${o===st.obj[g]?'selected':''}>${o}</option>`).join('')}</select>`:''}`;
+    const rowInfo=g=>{ const I=st.info[g], its=st.items.filter(x=>x.gid===g), sp=its.reduce((a,x)=>a+(x.spend||0),0), cv=its.reduce((a,x)=>a+(x.conv||0),0), lb=its.map(x=>x.label).find(Boolean);
+      return `<b>${esc(I.label)}</b><div class="muted">${I.used?`${st.cur==='ARS'?evMoney(Math.round(sp*100)):num(Math.round(sp))+' '+esc(st.cur)}${cv?' · '+num(cv)+' '+esc(cfLblEs(lb||'resultados')):''}`:'Sin inversión ni resultados en el período'}</div>${I.dup||I.dupBase?'<div class="cf-rep">Hay otra campaña con el mismo nombre en el archivo: quedan separadas</div>':''}`; };
+    const asg=ok?`${idle?`<div class="cf-idle small">${idle} campaña${idle>1?'s':''} del archivo no tuvieron inversión ni resultados en el período: quedan en «No importar». <button type="button" class="btn btn-ghost btn-sm" id="ciidle">Crearlas igual</button></div>`:''}<div class="table-wrap" style="margin-top:12px"><table class="t cf-asg"><thead><tr><th>En el archivo</th><th>Qué hacer</th></tr></thead><tbody>${st.groups.map((g,i)=>`<tr><td class="small">${rowInfo(g)}</td><td>${sel(g,i)}</td></tr>`).join('')}</tbody></table></div>`:'';
     const dates=ok&&needDates()?`<div class="alert alert-info" style="margin-top:12px">${ic('info')}<div>El archivo no trae las fechas. Elegí el período que exportaste.</div></div><div class="form-grid">${F('cif','Desde',`type="date" value="${st.from}"`)}${F('cit','Hasta',`type="date" value="${st.to}"`)}</div>`:'';
     const fx=ok&&st.cur!=='ARS'?`<div class="alert alert-warn" style="margin-top:12px">${ic('alert')}<div>Los importes del archivo están en <b>${esc(st.cur)}</b>. Brandazo suma la inversión en pesos: poné el tipo de cambio que usás (cuántos pesos por 1 ${esc(st.cur)}). No lo completamos nosotros.</div></div>${F('cirate',`Pesos por 1 ${esc(st.cur)}`,`type="number" min="0" step="0.01" inputmode="decimal" value="${esc(st.rate)}" placeholder="Ej.: 1150"`)}`:'';
     const p=ok?plan():[];
-    modal('Importar resultados',`${!st.rows?`<p class="small muted" style="margin-bottom:12px">Subí el CSV que exportás de la plataforma. Brandazo lo lee en tu navegador, te muestra qué va a cargar y recién ahí lo guarda.</p>
-      <ul class="small cf-steps"><li><b>Meta (Ads Manager):</b> Informes → Exportar datos de la tabla → CSV. Si querés ver el gráfico por día, desglosá por «Día».</li><li><b>Google Ads:</b> Campañas → Descargar → CSV. Para ver por día, agregá el segmento «Día».</li></ul>`:`<p class="small"><b>${esc(st.file)}</b> · ${body().length} fila${body().length===1?'':'s'} · ${esc(st.cur||'')}</p>`}
-      ${err?`<div class="alert alert-err" style="margin-top:12px">${ic('alert')}<div>${err}</div></div>`:''}${mapUi}${asg}${dates}${fx}<div id="ciprev">${prevHtml()}</div>`,
-      `<button class="btn" data-close>Cancelar</button><button class="btn" id="cipick">${ic('upload')} ${st.rows?'Elegir otro archivo':'Elegir archivo'}</button>${ok?`<button class="btn btn-primary" id="ciok" ${p.length?'':'disabled'}>Importar ${p.length||''} período${p.length===1?'':'s'}</button>`:''}`,{cls:'modal-lg'});
+    modal(pre?'Importar resultados':'Importar campañas desde Meta o Google',`${!st.rows?`<p class="small muted" style="margin-bottom:12px">Subí el CSV que exportás de la plataforma. Brandazo lo lee en tu navegador, crea las campañas que todavía no existen, suma los resultados a las que ya tenés y te muestra todo antes de guardar.</p>
+      <ul class="small cf-steps"><li><b>Meta (Ads Manager):</b> Campañas → Exportar datos de la tabla → CSV. Sumá las columnas «Identificador de la campaña» (para que no se confundan dos campañas con el mismo nombre) e «Inicio» (la fecha en que empezó cada una). Si querés ver el gráfico por día, desglosá por «Día».</li><li><b>Google Ads:</b> Campañas → Descargar → CSV. Para ver por día, agregá el segmento «Día».</li></ul>`:`<p class="small"><b>${esc(st.file)}</b> · ${st.groups.length} campaña${st.groups.length===1?'':'s'} · ${body().length} fila${body().length===1?'':'s'} · ${esc(st.cur||'')}</p>`}
+      ${err?`<div class="alert alert-err" style="margin-top:12px">${ic('alert')}<div>${err}</div></div>`:''}${mapUi}${newBox}${asg}${dates}${fx}<div id="ciprev">${prevHtml()}</div>`,
+      `<button class="btn" data-close>Cancelar</button><button class="btn" id="cipick">${ic('upload')} ${st.rows?'Elegir otro archivo':'Elegir archivo'}</button>${ok?`<button class="btn btn-primary" id="ciok" ${p.length?'':'disabled'}>${btnTxt(p)}</button>`:''}`,{cls:'modal-lg'});
     $('#cipick').onclick=pick;
-    $$('#layer [data-cm]').forEach(s=>s.onchange=()=>{ const k=s.dataset.cm; if(s.value==='') delete st.map[k]; else st.map[k]=+s.value; if(st.map.camp==null) return draw('Elegí qué columna tiene el nombre de la campaña'); build(); draw(); });
+    $$('#layer [data-cm]').forEach(s=>s.onchange=()=>{ const k=s.dataset.cm; if(s.value==='') delete st.map[k]; else st.map[k]=+s.value; if(st.map.camp==null) return draw('Elegí qué columna tiene el nombre de la campaña'); st.assign={}; build(); draw(); });
     $$('#layer [data-ca]').forEach(s=>s.onchange=()=>{ st.assign[st.groups[+s.dataset.ca]]=s.value; draw(); });
-    const refresh=()=>{ $('#ciprev').innerHTML=prevHtml(); const n=plan().length, b=$('#ciok'); if(b){ b.disabled=!n; b.textContent=`Importar ${n||''} período${n===1?'':'s'}`; } };
+    $$('#layer [data-co]').forEach(s=>s.onchange=()=>{ st.obj[st.groups[+s.dataset.co]]=s.value; });
+    const iu=$('#ciunit'); if(iu) iu.onchange=()=>{ st.unit=iu.value; }; const is=$('#cisrc'); if(is) is.onchange=()=>{ st.src=is.value; };
+    const ii=$('#ciidle'); if(ii) ii.onclick=()=>{ st.groups.forEach(g=>{ if(!st.info[g].used&&st.assign[g]==='') st.assign[g]='__new'; }); draw(); };
+    const refresh=()=>{ $('#ciprev').innerHTML=prevHtml(); const pl=plan(), b=$('#ciok'); if(b){ b.disabled=!pl.length; b.textContent=btnTxt(pl); } };
     ['cif','cit'].forEach(id=>{ const el=$('#'+id); if(el) el.oninput=el.onchange=()=>{ st.from=$('#cif').value; st.to=$('#cit').value; refresh(); }; });
     const rt=$('#cirate'); if(rt) rt.oninput=rt.onchange=()=>{ st.rate=rt.value; refresh(); };
     const go2=$('#ciok'); if(go2) go2.onclick=()=>{ if($('#cirate')) st.rate=$('#cirate').value; if($('#cif')){ st.from=$('#cif').value; st.to=$('#cit').value; } commit(plan()); };
@@ -364,12 +430,32 @@ function campImport(pre){
     if(needDates()&&(!st.from||!st.to||st.to<st.from)) return fieldErr($('#cit'),'Revisá el período');
     const rate=st.cur==='ARS'?1:+st.rate; if(!(rate>0)) return fieldErr($('#cirate'),'Poné el tipo de cambio');
     if(p.some(x=>x.to>cfToday())) return toast('El archivo tiene días que todavía no pasaron: revisá las fechas');
+    const nn=newOnes();
+    if(nn.length){ if(!S.brands.length) return toast('Primero creá una unidad de negocio'); if($('#ciunit')) st.unit=$('#ciunit').value; if($('#cisrc')) st.src=$('#cisrc').value;
+      if(!S.brands.some(b=>b.name===st.unit)) return fieldErr($('#ciunit'),'Elegí la unidad de negocio'); }
+    // 1 · Campañas nuevas (una por campaña del archivo; nombre repetido en la unidad → se le suma un número)
+    const made={}, today=cfToday();
+    nn.forEach(g=>{ const I=st.info[g], its=p.filter(x=>x.cid==='__new'&&x.gid===g), allIts=st.items.filter(x=>x.gid===g);
+      const froms=allIts.map(x=>x.from||st.from).filter(Boolean).sort(), tos=allIts.map(x=>x.to||st.to).filter(Boolean).sort();
+      let start=I.cstart||froms[0]||today, end=I.cend||tos[tos.length-1]||start; if(end<start) start=end;
+      let name=I.label.slice(0,120), n=2; while(M().campaigns.some(c=>c.brand===st.unit&&cfNorm(c.name)===cfNorm(name))) name=`${I.label.slice(0,112)} (${n++})`;
+      const delivery=I.delivery, status=/^(active|activa|activo|habilitad|enabled|en curso)/.test(delivery)?(start>today?'Programada':end<today?'Finalizada':'Activa'):end<today?'Finalizada':delivery?'Pausada':(start>today?'Programada':end<today?'Finalizada':'Activa');
+      const total=I.budget!=null&&!/diario|daily/.test(I.budgetType)?Math.round(I.budget*rate):0;
+      const nc={id:uid(),name,brand:st.unit,objective:st.obj[g]||'Tráfico',start,end,source:st.src,sourceName:'',type:'Paga',budget:total,audience:'Sin definir',
+        channels:st.src==='google'?['Google Ads']:st.src==='meta'?['Meta Ads']:[],personas:[],objectiveId:'',segment:'General',spent:0,status,m:{reach:0,impr:0,clicks:0,conv:0,revenue:0},results:[],ads:[],
+        imported:{file:st.file.slice(0,80),at:new Date().toISOString()},...(I.ext?{extId:I.ext}:{})};
+      M().campaigns.unshift(nc); campCode(nc); made[g]=nc.id; });
+    // 2 · Resultados (reemplazan los períodos que se superponen)
     const touched=new Set(); let rep=0;
-    p.forEach(x=>{ const c=M().campaigns.find(k=>k.id===x.cid); if(!c) return; const ov=cfOverlap(c,x.from,x.to); rep+=ov.length; c.results=(c.results||[]).filter(o=>!ov.includes(o));
-      c.results.push({id:uid(),from:x.from,to:x.to,spendMinor:Math.round(x.spend*rate*100),currency:st.cur,origMinor:st.cur==='ARS'?null:Math.round(x.spend*100),rate:st.cur==='ARS'?null:rate,reach:x.reach==null?null:Math.round(x.reach),impr:x.impr==null?null:Math.round(x.impr),clicks:x.clicks==null?null:Math.round(x.clicks),conv:x.conv==null?null:Math.round(x.conv),convLabel:x.label||'',valueMinor:x.value==null?null:Math.round(x.value*rate*100),origin:'csv',file:st.file.slice(0,80),by:S.user.name||'',at:new Date().toISOString()});
-      touched.add(c); });
-    touched.forEach(c=>{ campRecalc(c); if(!c.source&&/meta|facebook|instagram/i.test(st.file)) c.source='meta'; logAct(`Importaste resultados de ${c.name} desde ${st.file}`); });
-    layerDirty=false; closeLayer(); render(); toast(`Importamos ${p.length} período${p.length>1?'s':''} en ${touched.size} campaña${touched.size>1?'s':''}${rep?` (reemplazó ${rep} carga${rep>1?'s':''} anterior${rep>1?'es':''})`:''}`); };
+    p.forEach(x=>{ const cid=x.cid==='__new'?made[x.gid]:x.cid; const c=M().campaigns.find(k=>k.id===cid); if(!c) return; const ov=cfOverlap(c,x.from,x.to); rep+=ov.length; c.results=(c.results||[]).filter(o=>!ov.includes(o));
+      c.results.push({id:uid(),from:x.from,to:x.to,spendMinor:Math.round(x.spend*rate*100),currency:st.cur,origMinor:st.cur==='ARS'?null:Math.round(x.spend*100),rate:st.cur==='ARS'?null:rate,reach:x.reach==null?null:Math.round(x.reach),impr:x.impr==null?null:Math.round(x.impr),clicks:x.clicks==null?null:Math.round(x.clicks),conv:x.conv==null?null:Math.round(x.conv),convLabel:cfLblEs(x.label||''),valueMinor:x.value==null?null:Math.round(x.value*rate*100),origin:'csv',file:st.file.slice(0,80),by:S.user.name||'',at:new Date().toISOString()});
+      if(st.info[x.gid]&&st.info[x.gid].ext&&!c.extId) c.extId=st.info[x.gid].ext; touched.add(c); });
+    touched.forEach(c=>{ campRecalc(c); if(!c.source&&/meta|facebook|instagram/i.test(st.file)) c.source='meta'; });
+    const nNew=Object.keys(made).length, nUpd=[...touched].filter(c=>!Object.values(made).includes(c.id)).length;
+    if(nNew) logAct(`Importaste ${nNew} campaña${nNew>1?'s':''} desde ${st.file}`); if(nUpd) logAct(`Actualizaste los resultados de ${nUpd} campaña${nUpd>1?'s':''} desde ${st.file}`);
+    layerDirty=false; closeLayer();
+    if(nNew===1&&!nUpd){ go('#/app/campanas/'+Object.values(made)[0]); } else render();
+    toast([nNew?`Creaste ${nNew} campaña${nNew>1?'s':''}`:'',nUpd?`actualizaste ${nUpd}`:'',rep?`reemplazó ${rep} carga${rep>1?'s':''} anterior${rep>1?'es':''}`:''].filter(Boolean).join(' · ').replace(/^./,x=>x.toUpperCase())); };
   draw();
 }
 
@@ -467,11 +553,11 @@ function campExportCompare(){
   VIEWS.campanas.view=function(id){
     const m=M(); m.campaigns.forEach(c=>campAutoStatus(c));
     let h=_v.apply(this,arguments); if(id) return h;
-    if(!m.campaigns.length) return h;
-    h=h.replace('<button class="btn btn-sm" id="exp">',`<button class="btn btn-sm" id="cfimp">${ic('upload')} Importar resultados</button><button class="btn btn-sm" id="exp" data-ro-ok>`).replace('Exportar reporte</button>','Exportar</button>');
+    if(!m.campaigns.length) return cfCanEdit()?h.replace(/(<button class="btn btn-primary" data-newcamp>[\s\S]*?<\/button>)/,`$1<button class="btn" id="cfimp">${ic('upload')} Importar desde Meta o Google</button>`).replace('Definí objetivo, fechas, presupuesto y audiencia, y asociá los contenidos que la componen.','Creala acá, o importá las que ya tenés en Meta o Google con el archivo que descargás de la plataforma.'):h;
+    h=h.replace('<button class="btn btn-sm" id="exp">',`<button class="btn btn-sm" id="cfimp">${ic('upload')} Importar de Meta o Google</button><button class="btn btn-sm" id="exp" data-ro-ok>`).replace('Exportar reporte</button>','Exportar</button>');
     if(cfCanEdit()){ const vis=m.campaigns.filter(x=>inBrand(x)&&(!campFilt.status||x.status===campFilt.status)&&(!campFilt.segment||x.segment===campFilt.segment)), all=vis.length&&vis.every(x=>campSel.has(x.id));
       h=h.replace('<th style="width:36px"><span class="sr">Seleccionar</span></th>',`<th style="width:36px"><input type="checkbox" class="row-check" id="cfselall" ${all?'checked':''} aria-label="Elegir todas las campañas"></th>`);
-      if(campSel.size) h=h.replace('<span class="grow"></span>',`<span class="grow"></span><button class="btn btn-sm cf-del" id="cfdelsel">${ic('trash')} Borrar ${campSel.size===1?'la elegida':`las ${campSel.size} elegidas`}</button>`); }
+      if(campSel.size) h=h.replace('<span class="grow"></span>',`<span class="grow"></span><button class="btn btn-sm" id="cfobjsel">${ic('target')} Asignar objetivo</button><button class="btn btn-sm cf-del" id="cfdelsel">${ic('trash')} Borrar ${campSel.size===1?'la elegida':`las ${campSel.size} elegidas`}</button>`); }
     h=h.replace('<span class="est" title="Atribución por UTM y última interacción">estimado</span>','<span class="est" title="Valor de conversiones que informa la plataforma ÷ inversión cargada">según la plataforma</span>');
     return h; };
   const _b=VIEWS.campanas.bind;
@@ -479,10 +565,11 @@ function campExportCompare(){
     const m=M(), c=id?m.campaigns.find(x=>x.id===id):null, on=(s,f)=>{ const e=$(s); if(e) e.onclick=f; };
     [$('#newcamp'),...$$('[data-newcamp]')].filter(Boolean).forEach(b=>b.onclick=()=>campForm(null));
     if(id==='comparar'){ on('#exp',campExportCompare); return; }
+    if(!c&&!m.campaigns.length){ on('#cfimp',()=>campImport(null)); return; }
     if(!c){ const sync=()=>{ const b=$('#cmp'); if(b){ const n=campSel.size; b.disabled=n<2||n>3; b.title=n>3?'Para comparar elegí 2 o 3 campañas':n<2?'Elegí 2 o 3 campañas':''; } };
       $$('[data-sel]').forEach(cb=>cb.onchange=()=>{ cb.checked?campSel.add(cb.dataset.sel):campSel.delete(cb.dataset.sel); render(); });
       const sa=$('#cfselall'); if(sa) sa.onchange=()=>{ const vis=$$('[data-sel]').map(x=>x.dataset.sel); vis.forEach(id=>sa.checked?campSel.add(id):campSel.delete(id)); render(); };
-      on('#cfdelsel',()=>campDeleteMany([...campSel])); sync();
+      on('#cfdelsel',()=>campDeleteMany([...campSel])); on('#cfobjsel',()=>campObjMany([...campSel])); sync();
       on('#exp',()=>{ const list=m.campaigns.filter(x=>inBrand(x)&&(!campFilt.status||x.status===campFilt.status)&&(!campFilt.segment||x.segment===campFilt.segment)); campExportList(list); }); on('#cfimp',()=>campImport(null)); return; }
     on('#exp',()=>campExportOne(c)); on('#cfedit',()=>campForm(c)); on('#resadd',()=>campResultForm(c)); on('#resimp',()=>campImport(c)); on('#adadd',()=>campAdForm(c));
     on('#cfactivate',()=>{ c.status='Activa'; campAutoStatus(c); logAct(`Activaste la campaña ${c.name}`); render(); toast(c.status==='Programada'?`Campaña programada: empieza el ${fdate(c.start)}`:'Campaña activa'); });
