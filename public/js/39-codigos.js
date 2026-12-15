@@ -123,3 +123,6 @@ async function bzPromoRedeem(code,btn,input){
       ab.onclick=()=>run(); }
   };
 })();
+
+/* Puede que la pantalla ya se haya dibujado antes de cargar este archivo (registro abierto desde el link): se vuelve a dibujar */
+render();
