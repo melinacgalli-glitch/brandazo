@@ -258,3 +258,5 @@ Pedido de Melina: «quiero armar campañas de mis otras marcas y no puedo, hay q
 - **Comprobado vs. estimado:** «Ventas comprobadas» = ventas ganadas, pedidos pagados, suscripciones o inscripciones que llegaron con el código de la campaña (según cómo vende la unidad), con su retorno sobre la inversión cargada. «Resultados» y su valor = lo que informa la plataforma, marcado «según Meta Ads / Google Ads».
 - **Fuera de esta fase:** conexión automática con Meta y Google, envío de ventas a las plataformas, crear o pausar anuncios en las plataformas.
 - Pruebas: `rules-test/e2e-campanas-f1.js` (unidad nueva, carga a mano, superposición, CSV de Meta y de Google, dólares, editar, duplicar, borrar, anuncios, exportar, píxel, roles, 390 y 768 px).
+
+- **1.24.1 · Borrar a la vista:** Melina no encontraba cómo borrar (estaba escondido en «⋯»). Ahora la ficha tiene «Duplicar» y «Borrar» visibles, y el listado permite elegir todas (o varias) y «Borrar las N elegidas», con un aviso que lista cada campaña. «Comparar» sigue siendo de 2 o 3.

@@ -141,7 +141,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cf1-'));
   await M.fill('#wn', 'Lanzamiento · Google'); await M.click('#ok'); await M.waitForSelector('#wbu'); await M.fill('#wbu', '450000'); await M.click('#ok'); await M.waitForSelector('#wch'); await M.click('#ok'); await wait(500); await flush(M);
   gg = (await camps()).find(c => c.id === g.id);
   ok(gg.name === 'Lanzamiento · Google' && gg.budget === 450000 && gg.utm === g.utm && gg.results.length === 2, 'editar cambia nombre y presupuesto sin tocar el código de seguimiento ni las cargas');
-  await go(M, '#/app/campanas/leg1'); await open(M, '#cfmore', '[data-cfm="dup"]'); await M.click('[data-cfm="dup"]'); await wait(600); await flush(M);
+  await go(M, '#/app/campanas/leg1'); await M.click('#cfdup'); await wait(600); await flush(M);
   cs = await camps(); const dup = cs.find(c => c.name === 'Campaña de tráfico (copia)');
   ok(dup && dup.status === 'Borrador' && dup.results.length === 0 && dup.spent === 0 && dup.utm && dup.utm !== 'campana-de-trafico', 'duplicar crea un borrador sin resultados y con código propio');
   // Anuncio con posteo existente (C)
@@ -165,7 +165,7 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cf1-'));
   const csv2 = fs.readFileSync(await dl2.path(), 'utf8');
   ok(csv2.split('\n').length === 4 && /1235500,00/.test(csv2) && /4000,25/.test(csv2), 'Exportar del listado descarga las 3 campañas con sus números' + (csv2.split('\n').length === 4 ? '' : ': ' + csv2.slice(0, 400)));
   // Borrar
-  await go(M, '#/app/campanas/leg1'); await open(M, '#cfmore', '[data-cfm="del"]'); await M.click('[data-cfm="del"]'); await M.waitForSelector('#delok');
+  await go(M, '#/app/campanas/leg1'); await open(M, '#cfdel', '#delok');
   ok(/1 contenido quedan sin campaña/.test(await M.textContent('#layer')) || /1 contenido queda/.test(await M.textContent('#layer')) || /contenido/.test(await M.textContent('#layer')), 'borrar explica qué pasa con los contenidos y las ventas');
   await M.click('#delok'); await wait(600); await flush(M);
   cs = await camps(); const fn = await state(T, 'm_funnels'), ct2 = await state(T, 'm_contents');
@@ -214,6 +214,17 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cf1-'));
     ok(o2 <= 0, `formulario de anuncio sin desborde en ${w} px`);
     await C.context().close();
   }
+  // ---------- Borrar todas desde el listado ----------
+  await go(M, '#/app/campanas'); await wait(400);
+  ok(await M.$('#cfdelsel') === null, 'sin elegir nada no aparece «Borrar»');
+  await M.check('#cfselall'); await wait(400);
+  const nAll = (await camps()).length;
+  ok(/Borrar las \d+ elegidas/.test(await M.textContent('#cfdelsel')) && await M.$eval('#cmp', x => x.disabled) === (nAll > 3 || nAll < 2), '«Elegir todas» muestra «Borrar las N elegidas» y Comparar sigue con su tope de 3');
+  await open(M, '#cfdelsel', '#delmok');
+  ok((await M.$$eval('#layer li b', x => x.length)) === nAll, 'el aviso lista todas las campañas que se van a borrar');
+  await M.click('#delmok'); await wait(600); await flush(M);
+  ok((await camps()).length === 0 && /Creá tu primera campaña/.test(await M.textContent('#main')), 'se borran todas y queda la pantalla vacía');
+  ok((await state(T, 'm_contents')).length === 1, 'los contenidos no se borran');
   ok(errs.length === 0, 'sin errores de la página' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   await b.close();
   console.log(fails.length ? `\n${fails.length} FALLAS` : '\nTODO OK'); process.exit(fails.length ? 1 : 0);

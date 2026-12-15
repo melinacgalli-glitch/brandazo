@@ -127,10 +127,20 @@ function campDelete(c){
   const m=M(), conts=m.contents.filter(x=>x.campaign===c.id).length;
   modal('Borrar campaña',`<p>Vas a borrar <b>${esc(c.name)}</b>.</p><ul class="small muted" style="margin:12px 0 0 18px;display:grid;gap:6px"><li>${conts?`${conts} contenido${conts>1?'s':''} quedan sin campaña (no se borran).`:'No tiene contenidos asociados.'}</li><li>Se borran sus cargas de resultados y anuncios.</li><li>Las ventas, pedidos y contactos no se tocan.</li></ul>`,
     `<button class="btn" data-close>Cancelar</button><button class="btn btn-danger" id="delok">Borrar campaña</button>`);
-  $('#delok').onclick=()=>{ c=cfLive(c); const m=M(); m.contents.forEach(x=>{ if(x.campaign===c.id) x.campaign=null; });
-    (m.funnels||[]).forEach(f=>{ if(Array.isArray(f.campaigns)) f.campaigns=f.campaigns.filter(l=>l.id!==c.id); });
-    (m.objectives||[]).forEach(o=>{ if(Array.isArray(o.links)) o.links=o.links.filter(x=>x!==c.id); });
-    m.campaigns.splice(m.campaigns.indexOf(c),1); campSel.delete(c.id); logAct(`Borraste la campaña ${c.name}`); closeLayer(); go('#/app/campanas'); toast('Campaña borrada'); };
+  $('#delok').onclick=()=>{ cfRemove(cfLive(c)); closeLayer(); go('#/app/campanas'); toast('Campaña borrada'); };
+}
+function cfRemove(c){ const m=M(); m.contents.forEach(x=>{ if(x.campaign===c.id) x.campaign=null; });
+  (m.funnels||[]).forEach(f=>{ if(Array.isArray(f.campaigns)) f.campaigns=f.campaigns.filter(l=>l.id!==c.id); });
+  (m.objectives||[]).forEach(o=>{ if(Array.isArray(o.links)) o.links=o.links.filter(x=>x!==c.id); });
+  const i=m.campaigns.findIndex(x=>x.id===c.id); if(i>=0) m.campaigns.splice(i,1); campSel.delete(c.id); logAct(`Borraste la campaña ${c.name}`); }
+/* Borrar varias desde el listado */
+function campDeleteMany(ids){
+  const m=M(), list=ids.map(id=>m.campaigns.find(c=>c.id===id)).filter(Boolean); if(!list.length) return;
+  const conts=m.contents.filter(x=>list.some(c=>c.id===x.campaign)).length;
+  modal(list.length===1?'Borrar campaña':`Borrar ${list.length} campañas`,`<p>Vas a borrar:</p><ul style="margin:8px 0 0 18px;display:grid;gap:4px">${list.map(c=>`<li><b>${esc(c.name)}</b> <span class="small muted">· ${esc(c.brand)}</span></li>`).join('')}</ul>
+    <ul class="small muted" style="margin:12px 0 0 18px;display:grid;gap:6px"><li>${conts?`${conts} contenido${conts>1?'s':''} quedan sin campaña (no se borran).`:'No tienen contenidos asociados.'}</li><li>Se borran sus cargas de resultados y anuncios.</li><li>Las ventas, pedidos y contactos no se tocan.</li></ul>`,
+    `<button class="btn" data-close>Cancelar</button><button class="btn btn-danger" id="delmok">Borrar ${list.length===1?'campaña':list.length+' campañas'}</button>`);
+  $('#delmok').onclick=()=>{ list.forEach(c=>cfRemove(cfLive(c))); closeLayer(); render(); toast(list.length===1?'Campaña borrada':`${list.length} campañas borradas`); };
 }
 
 /* ---------- Comprobado: ventas cobradas que llegaron con el código ---------- */
@@ -189,7 +199,7 @@ campDetail=function(c){
   const ret=proven&&proven.minor&&spentMinor?`Retorno ${(proven.minor/spentMinor).toFixed(1).replace('.',',')}x · ${proven.n} ${proven.what}`:proven?`${proven.n} ${proven.what}`:'';
   return `<nav class="breadcrumbs" style="margin-bottom:8px"><a href="#/app/campanas">Campañas</a>${ic('chevr')}<span>${esc(c.name)}</span></nav>
   <div class="camp-head"><div><h1>${esc(c.name)}</h1><div class="small muted" style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="${campBadge(c.status)}">${c.status}</span><span><i class="sdot" style="background:${brandOf(c.brand).color};display:inline-block"></i> ${esc(c.brand)}</span>· ${esc(cfSrcName(c))} · ${c.type} · Objetivo: ${esc(c.objective)} · ${fdate(c.start)} → ${fdate(c.end)} ${cfYear(c.end)}</div></div>
-  <div class="cf-head-acts">${c.status==='Activa'?`<button class="btn" id="pause">Pausar</button>`:c.status==='Pausada'?`<button class="btn" id="resume">Reanudar</button>`:c.status==='Borrador'?`<button class="btn" id="cfactivate">Activar</button>`:''}${canE?`<button class="btn" id="cfedit">${ic('edit')} Editar</button>`:''}<button class="btn" id="exp" data-ro-ok>${ic('download')} Exportar</button>${canE?`<button class="btn btn-ghost" id="cfmore" aria-label="Más acciones">${ic('more')}</button>`:''}</div></div>
+  <div class="cf-head-acts">${c.status==='Activa'?`<button class="btn" id="pause">Pausar</button>`:c.status==='Pausada'?`<button class="btn" id="resume">Reanudar</button>`:c.status==='Borrador'?`<button class="btn" id="cfactivate">Activar</button>`:''}${canE?`<button class="btn" id="cfedit">${ic('edit')} Editar</button>`:''}<button class="btn" id="exp" data-ro-ok>${ic('download')} Exportar</button>${canE?`<button class="btn" id="cfdup">${ic('copy')} Duplicar</button><button class="btn cf-del" id="cfdel">${ic('trash')} Borrar</button>`:''}</div></div>
   ${cfPixelAlert(c)}
   <div class="stat-grid cf-stats"><div class="stat"><div class="l">Inversión</div><div class="v">${inv}</div><div class="d">${c.budget?`${spentMinor?pct(c.spent,c.budget)+'% de ':'Presupuesto '}${money(c.budget)}`:paid?'Sin presupuesto cargado':''}</div></div>
   ${cfStat('Alcance',c.m.reach?num(c.m.reach):'<span class="muted">Sin datos</span>',[c.m.impr?num(c.m.impr)+' impresiones':'',reachNote].filter(Boolean).join(' · '))}
@@ -459,6 +469,9 @@ function campExportCompare(){
     let h=_v.apply(this,arguments); if(id) return h;
     if(!m.campaigns.length) return h;
     h=h.replace('<button class="btn btn-sm" id="exp">',`<button class="btn btn-sm" id="cfimp">${ic('upload')} Importar resultados</button><button class="btn btn-sm" id="exp" data-ro-ok>`).replace('Exportar reporte</button>','Exportar</button>');
+    if(cfCanEdit()){ const vis=m.campaigns.filter(x=>inBrand(x)&&(!campFilt.status||x.status===campFilt.status)&&(!campFilt.segment||x.segment===campFilt.segment)), all=vis.length&&vis.every(x=>campSel.has(x.id));
+      h=h.replace('<th style="width:36px"><span class="sr">Seleccionar</span></th>',`<th style="width:36px"><input type="checkbox" class="row-check" id="cfselall" ${all?'checked':''} aria-label="Elegir todas las campañas"></th>`);
+      if(campSel.size) h=h.replace('<span class="grow"></span>',`<span class="grow"></span><button class="btn btn-sm cf-del" id="cfdelsel">${ic('trash')} Borrar ${campSel.size===1?'la elegida':`las ${campSel.size} elegidas`}</button>`); }
     h=h.replace('<span class="est" title="Atribución por UTM y última interacción">estimado</span>','<span class="est" title="Valor de conversiones que informa la plataforma ÷ inversión cargada">según la plataforma</span>');
     return h; };
   const _b=VIEWS.campanas.bind;
@@ -466,11 +479,14 @@ function campExportCompare(){
     const m=M(), c=id?m.campaigns.find(x=>x.id===id):null, on=(s,f)=>{ const e=$(s); if(e) e.onclick=f; };
     [$('#newcamp'),...$$('[data-newcamp]')].filter(Boolean).forEach(b=>b.onclick=()=>campForm(null));
     if(id==='comparar'){ on('#exp',campExportCompare); return; }
-    if(!c){ on('#exp',()=>{ const list=m.campaigns.filter(x=>inBrand(x)&&(!campFilt.status||x.status===campFilt.status)&&(!campFilt.segment||x.segment===campFilt.segment)); campExportList(list); }); on('#cfimp',()=>campImport(null)); return; }
+    if(!c){ const sync=()=>{ const b=$('#cmp'); if(b){ const n=campSel.size; b.disabled=n<2||n>3; b.title=n>3?'Para comparar elegí 2 o 3 campañas':n<2?'Elegí 2 o 3 campañas':''; } };
+      $$('[data-sel]').forEach(cb=>cb.onchange=()=>{ cb.checked?campSel.add(cb.dataset.sel):campSel.delete(cb.dataset.sel); render(); });
+      const sa=$('#cfselall'); if(sa) sa.onchange=()=>{ const vis=$$('[data-sel]').map(x=>x.dataset.sel); vis.forEach(id=>sa.checked?campSel.add(id):campSel.delete(id)); render(); };
+      on('#cfdelsel',()=>campDeleteMany([...campSel])); sync();
+      on('#exp',()=>{ const list=m.campaigns.filter(x=>inBrand(x)&&(!campFilt.status||x.status===campFilt.status)&&(!campFilt.segment||x.segment===campFilt.segment)); campExportList(list); }); on('#cfimp',()=>campImport(null)); return; }
     on('#exp',()=>campExportOne(c)); on('#cfedit',()=>campForm(c)); on('#resadd',()=>campResultForm(c)); on('#resimp',()=>campImport(c)); on('#adadd',()=>campAdForm(c));
     on('#cfactivate',()=>{ c.status='Activa'; campAutoStatus(c); logAct(`Activaste la campaña ${c.name}`); render(); toast(c.status==='Programada'?`Campaña programada: empieza el ${fdate(c.start)}`:'Campaña activa'); });
-    on('#cfmore',()=>{ const a=$('#cfmore'); popMenu(a,`<button class="menu-item" data-cfm="dup">${ic('copy')} Duplicar</button><button class="menu-item" data-cfm="del" style="color:var(--danger)">${ic('trash')} Borrar</button>`,'right');
-      $$('#layer [data-cfm]').forEach(b=>b.onclick=()=>{ closeLayer(); b.dataset.cfm==='dup'?campDuplicate(c):campDelete(c); }); });
+    on('#cfdup',()=>campDuplicate(c)); on('#cfdel',()=>campDelete(c));
     $$('[data-resedit]').forEach(b=>b.onclick=()=>campResultForm(c,b.dataset.resedit));
     $$('[data-resdel]').forEach(b=>b.onclick=()=>campResultDelete(c,b.dataset.resdel));
     $$('[data-adedit]').forEach(b=>b.onclick=()=>campAdForm(c,b.dataset.adedit));

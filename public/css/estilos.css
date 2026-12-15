@@ -1212,6 +1212,7 @@ input[type=date],input[type=time]{cursor:pointer}
 #cfres .table-wrap,#cfhist .table-wrap,#layer .table-wrap{position:relative}
 .stat-grid.cf-stats{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .g-dash>#cfhist{min-width:0}
+.btn.cf-del{color:var(--danger);border-color:var(--danger)}
 .cf-head-acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cf-inline{display:flex;gap:8px;align-items:center}
 .cf-inline .input{flex:1;min-width:0}
