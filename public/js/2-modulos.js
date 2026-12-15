@@ -444,6 +444,17 @@ function preview(c){
 let campSel=new Set(), campFilt={status:'',segment:''};
 const campBadge=s=>({Activa:'badge badge-ok',Programada:'badge badge-brand',Finalizada:'badge',Borrador:'badge',Pausada:'badge badge-warn'}[s]||'badge');
 function campMetrics(c){ const m=c.m; return {ctr:m.impr?m.clicks/m.impr*100:0,cpc:m.clicks?c.spent/m.clicks:0,cpa:m.conv?c.spent/m.conv:0,roas:c.spent&&m.revenue?m.revenue/c.spent:0}; }
+/* Listado: inversión real (la paga sin presupuesto total no es «orgánica») y retorno = ventas comprobadas ÷ inversión;
+   si no hay ventas comprobadas, el valor de conversiones que informa la plataforma, marcado como «según» la plataforma. */
+function campInvCell(c,p){ const paid=typeof cfPaid==='function'?cfPaid(c):c.type!=='Orgánica';
+  if(!paid) return '<span class="small muted">Orgánica · sin inversión</span>';
+  const sp=`<div class="mono">${(+c.spent||0)||(c.results||[]).length?money(c.spent||0):'<span class="muted">Sin datos</span>'}</div>`;
+  return c.budget?`${sp}<div class="bar ${p>95?'warn':''}" style="margin-top:6px"><i style="width:${Math.min(100,p)}%"></i></div><div class="small muted" style="margin-top:4px">${p}% de ${money(c.budget)}</div>`:`${sp}<div class="small muted">sin presupuesto total</div>`; }
+function campRetCell(c,k){ const pv=typeof campProven==='function'?campProven(c):null, sm=Math.round((+c.spent||0)*100);
+  if(!sm) return '<span class="muted" title="Sin inversión cargada no se puede calcular">—</span>';
+  if(pv&&pv.minor) return `<b>${(pv.minor/sm).toFixed(1).replace('.',',')}x</b><div class="small muted">comprobado</div>`;
+  if(k.roas) return `${k.roas.toFixed(1).replace('.',',')}x<div class="small muted"><span class="est" title="Valor de conversiones que informa la plataforma: no lo comprobó Brandazo">según ${esc(typeof cfSrcName==='function'?cfSrcName(c):'la plataforma')}</span></div>`;
+  return `<span class="muted" title="Todavía no hay ventas que hayan llegado con el código de esta campaña">—</span><div class="small muted">sin ventas aún</div>`; }
 function vCampanas(id){
   const m=M();
   if(id==='comparar') return campCompare();
@@ -456,10 +467,10 @@ function vCampanas(id){
   return head+`<div class="stat-grid"><div class="stat"><div class="l">Inversión</div><div class="v">${money(inv)}</div><div class="d">${list.length} campañas</div></div><div class="stat"><div class="l">Alcance</div><div class="v">${num(reach)}</div></div><div class="stat"><div class="l">Conversiones</div><div class="v">${num(conv)}</div></div><div class="stat"><div class="l">ROAS <span class="est" title="Atribución por UTM y última interacción">estimado</span></div><div class="v">${inv&&rev?(rev/inv).toFixed(1).replace('.',',')+'x':'—'}</div></div></div>
   <div class="toolbar"><select class="select sm" id="fcs" aria-label="Estado"><option value="">Estado: todos</option>${['Activa','Programada','Finalizada','Pausada'].map(s=>`<option ${s===campFilt.status?'selected':''}>${s}</option>`).join('')}</select><select class="select sm" id="fsg" aria-label="Segmento"><option value="">Producto o segmento: todos</option>${segs.map(s=>`<option ${s===campFilt.segment?'selected':''}>${esc(s)}</option>`).join('')}</select><span class="grow"></span>
   <button class="btn btn-sm" id="cmp" ${campSel.size<2?'disabled title="Elegí 2 o 3 campañas"':''}>${ic('compare')} Comparar${campSel.size?` (${campSel.size})`:''}</button><button class="btn btn-sm" id="exp">${ic('download')} Exportar reporte</button></div>
-  <div class="table-wrap"><table class="t"><thead><tr><th style="width:36px"><span class="sr">Seleccionar</span></th><th>Campaña</th><th class="hide-m">Fechas</th><th>Estado</th><th class="hide-m">Presupuesto</th><th class="num hide-m">Alcance</th><th class="num">Conv.</th><th class="num hide-m">ROAS</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="t"><thead><tr><th style="width:36px"><span class="sr">Seleccionar</span></th><th>Campaña</th><th class="hide-m">Fechas</th><th>Estado</th><th class="hide-m">Inversión</th><th class="num hide-m">Alcance</th><th class="num">Resultados</th><th class="num hide-m">Retorno</th></tr></thead><tbody>
   ${list.map(c=>{const k=campMetrics(c),p=pct(c.spent,c.budget);return `<tr><td><input type="checkbox" class="row-check" data-sel="${c.id}" ${campSel.has(c.id)?'checked':''} aria-label="Seleccionar ${esc(c.name)}"></td><td><a href="#/app/campanas/${c.id}" style="color:inherit"><b>${esc(c.name)}</b></a><div class="small muted"><i class="sdot" style="background:${brandOf(c.brand).color};display:inline-block;margin-right:4px"></i>${esc(c.brand)} · ${c.type} · ${esc(c.segment)}</div></td>
-  <td class="hide-m small mono">${fdate(c.start)} → ${fdate(c.end)}</td><td><span class="${campBadge(c.status)}">${c.status}</span></td><td class="hide-m" style="min-width:160px">${c.budget?`<div class="bar ${p>95?'warn':''}"><i style="width:${Math.min(100,p)}%"></i></div><div class="small muted mono" style="margin-top:4px">${money(c.spent)} / ${money(c.budget)}</div>`:'<span class="small muted">Orgánica</span>'}</td>
-  <td class="num hide-m">${c.m.reach?num(c.m.reach):'—'}</td><td class="num">${c.m.conv?num(c.m.conv):'—'}</td><td class="num hide-m">${k.roas?k.roas.toFixed(1).replace('.',',')+'x':'—'}</td></tr>`}).join('')}</tbody></table></div>`;
+  <td class="hide-m small mono">${fdate(c.start)} → ${fdate(c.end)}</td><td><span class="${campBadge(c.status)}">${c.status}</span></td><td class="hide-m" style="min-width:160px">${campInvCell(c,p)}</td>
+  <td class="num hide-m">${c.m.reach?num(c.m.reach):'—'}</td><td class="num">${c.m.conv?num(c.m.conv):'—'}</td><td class="num hide-m">${campRetCell(c,k)}</td></tr>`}).join('')}</tbody></table></div>`;
 }
 function campDetail(c){
   const k=campMetrics(c), m=M(), conts=m.contents.filter(x=>x.campaign===c.id), objs=m.objectives.filter(o=>conts.some(x=>x.objective===o.id));

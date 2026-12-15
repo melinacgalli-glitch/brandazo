@@ -94,6 +94,13 @@ const shot = (pg, n) => process.env.SHOTS ? pg.screenshot({ path: `${process.env
   ok(cs.every(c => !c.objectiveId), 'el objetivo de venta queda para asignarlo a mano');
   const total = cs.reduce((a, c) => a + Math.round(c.spent * 100), 0); ok(total === 1356494 + 3123901 + 1665996 + 94468, 'la inversión total suma exacto: ' + total);
 
+  await go(M, '#/app/campanas'); await M.waitForSelector('#main table.t');
+  const rowT = async n => M.$$eval('#main table.t tbody tr', (rs, n) => (rs.find(r => r.textContent.includes(n)) || { textContent: '' }).textContent.replace(/\s+/g, ' '), n);
+  const ebook = await rowT('Ebook por mensaje directo'), reel = await rowT('Visitas al perfil');
+  ok(!/Orgánica/.test(await M.textContent('#main table.t tbody')), 'el listado no llama «Orgánica» a ninguna campaña paga');
+  ok(/\$\s?31\.239/.test(ebook) && /sin presupuesto total/.test(ebook), 'paga sin presupuesto total: muestra lo invertido y que no tiene presupuesto total');
+  ok(/\$\s?13\.565/.test(reel) && /32% de \$\s?42\.723/.test(reel), 'con presupuesto total: lo invertido y el % usado');
+  ok(/sin ventas aún/.test(ebook), 'el retorno dice «sin ventas aún» si no hay ventas con el código de la campaña');
   console.log('3 · Volver a subir el mismo archivo no duplica');
   await go(M, '#/app/campanas'); await open(M, '#cfimp', '#cipick'); await upload(M, '#cipick', csv);
   lt = await M.textContent('#layer');
