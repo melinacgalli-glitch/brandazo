@@ -113,6 +113,6 @@ exports.automatizaciones = onSchedule({ schedule: '15 8-21 * * *', timeZone: 'Am
 
 // Mails de cuenta con la marca Brandazo (recuperar contraseña, verificar email). Hosting: /api/v1/cuenta/**
 exports.cuenta = onRequest({ region: 'southamerica-east1', secrets: [RESEND], cors: [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/], maxInstances: 3, timeoutSeconds: 30, memory: '256MiB' }, async (req, res) => {
-  await account.handleAccount(req, res, { db: getFirestore(), Timestamp, auth: getAuth(), fetch: globalThis.fetch, now: () => Date.now(),
+  await account.handleAccount(req, res, { db: getFirestore(), Timestamp, FieldValue, auth: getAuth(), fetch: globalThis.fetch, now: () => Date.now(),
     resend: reminders.parseCfg(RESEND.value()), resendUrl: process.env.FUNCTIONS_EMULATOR ? process.env.RESEND_URL : undefined });
 });

@@ -7,6 +7,7 @@
    - Recuperar responde igual exista o no la cuenta (no revela quién está registrado). Límite: 3 por email por hora. */
 const crypto = require('node:crypto');
 const { sendMail } = require('./mailer');
+const { PromoError, ...promo } = require('./promo');
 const APP = 'https://www.brandazo.com.ar';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 class HttpError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
@@ -37,8 +38,9 @@ async function limit(deps, email) {
 }
 
 async function handleAccount(req, res, deps) {
-  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar|unirse)\/?$/);
+  const m = req.path.match(/\/cuenta\/(recuperar|verificar|empresa|invitar|unirse|codigo-ver|codigo|codigo-admin)\/?$/);
   try {
+    if (m && /^codigo/.test(m[1])) { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(200).json(await promoRoute(m[1], req, deps)); }
     if (m && m[1] === 'invitar') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await invite(req, deps)); }
     if (m && m[1] === 'unirse') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(200).json(await join(req, deps)); }
     if (m && m[1] === 'empresa') { if (req.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Usá POST.'); return res.status(201).json(await createCompany(req, deps)); }
@@ -67,7 +69,8 @@ async function handleAccount(req, res, deps) {
     await send(deps, user.email, 'Confirmá tu email para entrar a Brandazo', mailHtml({ title: 'Confirmá tu email', text: `Para terminar de crear tu cuenta en Brandazo, confirmá que <b>${esc(user.email)}</b> es tuyo.`, button: 'Confirmar mi email', link, foot: 'Si no creaste una cuenta en Brandazo, ignorá este mail.' }));
     return res.json({ ok: true });
   } catch (e) {
-    const err = e instanceof HttpError ? e : m && m[1] === 'empresa' ? new HttpError(500, 'CREATE_FAILED', 'No se pudo crear la empresa. Probá de nuevo en unos minutos.') : m && m[1] === 'invitar' ? new HttpError(500, 'INVITE_FAILED', 'No se pudo crear la invitación. Probá de nuevo en unos minutos.') : new HttpError(502, 'SEND_FAILED', 'No pudimos mandar el mail. Probá de nuevo en unos minutos.');
+    if (e instanceof PromoError) return res.status(e.status).json({ error: { code: e.code, message: e.message } });
+    const err = e instanceof HttpError ? e : m && m[1] === 'empresa' ? new HttpError(500, 'CREATE_FAILED', 'No se pudo crear la empresa. Probá de nuevo en unos minutos.') : m && /^codigo/.test(m[1]) ? new HttpError(500, 'PROMO_FAILED', 'No pudimos aplicar el código. Probá de nuevo en unos minutos.') : m && m[1] === 'invitar' ? new HttpError(500, 'INVITE_FAILED', 'No se pudo crear la invitación. Probá de nuevo en unos minutos.') : new HttpError(502, 'SEND_FAILED', 'No pudimos mandar el mail. Probá de nuevo en unos minutos.');
     if (!(e instanceof HttpError)) console.error('[cuenta]', e.code || '', e.message);
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
   }
@@ -93,7 +96,8 @@ async function createCompany(req, deps) {
   if (owned.length) {
     const best = owned.map(t => ({ t, p: P.effectivePlan(t, now) })).sort((a, b2) => b2.p.limits.companies - a.p.limits.companies)[0];
     if (!admin && owned.length >= best.p.limits.companies) throw new HttpError(403, 'PLAN_LIMIT', `Tu plan ${P.NAMES[best.p.key]} permite ${best.p.limits.companies} empresa${best.p.limits.companies > 1 ? 's' : ''}. Para sumar otra, pasá al plan Pro.`);
-    plan = best.p.status === 'prueba' ? { plan: best.t.plan, planStatus: 'prueba', trialEndsAt: best.t.trialEndsAt } : { plan: best.p.key, planStatus: best.p.status === 'cortesia' ? 'cortesia' : best.p.key === 'gratis' ? 'activo' : best.p.status };
+    plan = best.p.status === 'prueba' ? { plan: best.t.plan, planStatus: 'prueba', trialEndsAt: best.t.trialEndsAt }
+      : best.p.status === 'regalo' ? { plan: best.t.plan, planStatus: 'regalo', planEndsAt: best.t.planEndsAt } : { plan: best.p.key, planStatus: best.p.status === 'cortesia' ? 'cortesia' : best.p.key === 'gratis' ? 'activo' : best.p.status };
   }
   const slug = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'empresa';
   const tid = slug + '-' + crypto.randomBytes(3).toString('hex'), at = deps.Timestamp.fromMillis(now), T = deps.db.collection('tenants').doc(tid);
@@ -102,7 +106,48 @@ async function createCompany(req, deps) {
   batch.set(T.collection('members').doc(user.uid), { uid: user.uid, email: user.email.toLowerCase(), name: user.name || '', role: 'Dueño', status: 'Activo', joinedAt: at });
   batch.set(T.collection('audit').doc(), { at, by: user.uid, byName: user.name || user.email, action: 'empresa-creada', plan: plan.plan, planStatus: plan.planStatus });
   await batch.commit();
-  return { tenantId: tid, name, plan: plan.plan, planStatus: plan.planStatus, trialEndsAtMs: plan.trialEndsAt ? plan.trialEndsAt.toMillis() : null };
+  const out = { tenantId: tid, name, plan: plan.plan, planStatus: plan.planStatus, trialEndsAtMs: plan.trialEndsAt ? plan.trialEndsAt.toMillis() : null };
+  // Código promocional (link ?ref=… o «¿Tenés un código?»): reemplaza la prueba. Si no sirve, la empresa queda creada igual con la prueba.
+  const code = String(b.code || '').trim();
+  if (code) {
+    try { out.promo = await promo.redeem(deps, { tid, uid: user.uid, email: user.email, raw: code, via: b.via === 'link' ? 'link' : 'codigo', byName: user.name || user.email });
+      Object.assign(out, { plan: out.promo.plan, planStatus: 'regalo', trialEndsAtMs: null }); }
+    catch (e) { if (!(e instanceof PromoError)) console.error('[codigo]', e.message); out.promoError = e instanceof PromoError ? e.message : 'No pudimos aplicar el código. Probá cargarlo en Configuración › Plan.'; }
+  }
+  return out;
+}
+
+/* Códigos promocionales (src/promo.js)
+   POST /api/v1/cuenta/codigo-ver   {code}                    → qué da el código (sin sesión; no canjea)
+   POST /api/v1/cuenta/codigo       {tenantId, code}          → canje desde Configuración › Plan (Dueño o Admin)
+   POST /api/v1/cuenta/codigo-admin {email, code, tenantId?}  → la administradora de la plataforma lo aplica a la empresa de esa persona */
+async function promoRoute(kind, req, deps) {
+  const b = req.body || {};
+  if (kind === 'codigo-ver') return promo.info(deps.db, b.code, deps.now());
+  const h = req.get('authorization') || ''; const tok = h.startsWith('Bearer ') ? h.slice(7) : '';
+  if (!tok) throw new HttpError(401, 'NO_SESSION', 'Iniciá sesión.');
+  let user; try { user = await deps.auth.verifyIdToken(tok); } catch { throw new HttpError(401, 'NO_SESSION', 'La sesión venció. Volvé a iniciar sesión.'); }
+  if (!user.email || !user.email_verified) throw new HttpError(403, 'NOT_VERIFIED', 'Primero confirmá tu email.');
+  if (kind === 'codigo') {
+    const R = require('./roles'), tid = String(b.tenantId || '');
+    if (!/^[a-z0-9-]{1,100}$/.test(tid)) throw new HttpError(400, 'BAD_TENANT', 'Falta la empresa.');
+    const me = await deps.db.doc(`tenants/${tid}/members/${user.uid}`).get();
+    if (!me.exists || !R.can(me.data().role, 'empresa')) throw new HttpError(403, 'FORBIDDEN', 'Solo el Dueño o un Admin pueden cargar un código.');
+    return promo.redeem(deps, { tid, uid: user.uid, email: user.email, raw: b.code, via: 'codigo', byName: me.data().name || user.email });
+  }
+  // codigo-admin
+  const plat = await deps.db.doc('config/platform').get();
+  if (!(plat.exists && (plat.data().admins || []).map(x => String(x).toLowerCase()).includes(user.email.toLowerCase()))) throw new HttpError(403, 'FORBIDDEN', 'Solo la administración de Brandazo puede hacer esto.');
+  const email = String(b.email || '').trim().toLowerCase();
+  if (!emailOk(email)) throw new HttpError(400, 'BAD_EMAIL', 'Revisá el formato del email.');
+  let target; try { target = await deps.auth.getUserByEmail(email); } catch { throw new HttpError(404, 'NO_USER', 'No hay ninguna cuenta de Brandazo con ese email.'); }
+  const owned = (await deps.db.collection('tenants').where('ownerUid', '==', target.uid).get()).docs;
+  if (!owned.length) throw new HttpError(404, 'NO_TENANT', 'Esa persona creó su usuario pero todavía no creó su empresa. Pedile que la cree y volvé a aplicarlo.');
+  const tid = String(b.tenantId || '') || (owned.length === 1 ? owned[0].id : '');
+  if (!tid) return { choose: owned.map(d => ({ tenantId: d.id, name: d.data().name || d.id })) };
+  if (!owned.some(d => d.id === tid)) throw new HttpError(400, 'BAD_TENANT', 'Esa empresa no es de esa persona.');
+  const r = await promo.redeem(deps, { tid, uid: target.uid, email, raw: b.code, via: 'admin', byName: user.email });
+  return { ...r, tenantId: tid, tenantName: (owned.find(d => d.id === tid).data().name) || tid };
 }
 
 /* POST /api/v1/cuenta/invitar {tenantId, invites:[{email, role}]}  (Dueño o Admin de la empresa)

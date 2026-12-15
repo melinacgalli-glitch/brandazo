@@ -134,6 +134,9 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--magd);outline-offs
  body{padding-bottom:96px}
 }
 @media (max-width:600px) and (prefers-reduced-motion:reduce){.sticky{transition:none}}
+.regalo{background:var(--magsoft);color:var(--ink);border-bottom:1px solid #FFC2DC}
+.regalo .wrap{display:flex;gap:10px;align-items:center;justify-content:center;padding-top:10px;padding-bottom:10px;font-size:15px;line-height:1.4;text-align:center}
+.regalo b{font-weight:700}.regalo code{font:700 15px ui-monospace,Menlo,monospace;color:var(--magd)}
 </style>
 </head>
 <body>
@@ -146,6 +149,7 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--magd);outline-offs
   <a class="btn btn-p btn-sm" href="/#/registro" data-keep data-cta="nav">Crear cuenta gratis</a>
 </div></header>
 
+<div class="regalo" id="regalo" role="status" hidden><div class="wrap"><span id="regalo-t"></span></div></div>
 <main id="top">
 <section class="hero"><div class="wrap">
   <div>
@@ -245,6 +249,14 @@ a:focus-visible,summary:focus-visible{outline:3px solid var(--magd);outline-offs
 <script>
 /* Los parámetros de la campaña (utm_*, gclid, fbclid) siguen hasta el registro */
 (function(){ var q=location.search; if(!q) return; try{ sessionStorage.setItem('bz_campana',q.slice(1)); }catch(e){}
+  /* ?ref=CÓDIGO: regalo con código promocional. Queda guardado en el navegador (la app lo aplica al crear la empresa) y se muestra arriba */
+  try{ var ref=new URLSearchParams(q).get('ref'); if(ref&&/^[A-Za-z0-9_-]{3,30}$/.test(ref)){ var code=ref.toUpperCase();
+    try{ localStorage.setItem('bz-promo',JSON.stringify({code:code,via:'link',at:Date.now()})); }catch(e){}
+    fetch('/api/v1/cuenta/codigo-ver',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:code})}).then(function(r){ return r.ok?r.json():null; }).then(function(j){ if(!j) return;
+      var t=document.getElementById('regalo-t'); t.innerHTML='Tu regalo: <b>'+j.months+' meses del plan '+j.planName.replace(/[<>&]/g,'')+'</b> con el código <code>'+j.code.replace(/[<>&]/g,'')+'</code>. Creá tu cuenta y se aplica solo.';
+      document.getElementById('regalo').hidden=false;
+      var h=document.getElementById('cta-hero'); if(h) h.textContent='Creá tu cuenta y activá tu regalo';
+      var c=document.querySelector('.hero .checks li'); if(c) c.textContent=j.months+' meses del plan '+j.planName+' de regalo'; }).catch(function(){}); } }catch(e){}
   document.querySelectorAll('a[data-keep]').forEach(function(a){ var h=a.getAttribute('href'), i=h.indexOf('#'); a.setAttribute('href',h.slice(0,i)+q+h.slice(i)); }); })();
 </script>
 <script>

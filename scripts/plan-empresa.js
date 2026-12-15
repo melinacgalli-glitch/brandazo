@@ -9,7 +9,7 @@ admin.initializeApp({ projectId: 'brandazo' });
 const db = admin.firestore(), TS = admin.firestore.Timestamp, FV = admin.firestore.FieldValue;
 (async () => {
   const ref = db.doc(`tenants/${tid}`), s = await ref.get(); if (!s.exists) { console.error('No existe la empresa', tid); process.exit(1); }
-  const d = s.data(), upd = { plan, planStatus: status, trialEndsAt: status === 'prueba' ? TS.fromMillis(Date.now() + (+daysArg || 14) * 864e5) : FV.delete(), planUpdatedAt: TS.now() };
+  const d = s.data(), upd = { plan, planStatus: status, trialEndsAt: status === 'prueba' ? TS.fromMillis(Date.now() + (+daysArg || 14) * 864e5) : FV.delete(), planEndsAt: FV.delete(), planUpdatedAt: TS.now() };
   console.log(`${d.name} (${tid}): ${d.plan || 'sin plan'}/${d.planStatus || '-'} → ${NAMES[plan]}/${status}${status === 'prueba' ? ' por ' + (+daysArg || 14) + ' días' : ''}`);
   if (!write) return console.log('(solo muestra: agregá --escribir para guardarlo)');
   await ref.update(upd);

@@ -1257,3 +1257,10 @@ input[type=date],input[type=time]{cursor:pointer}
 [data-theme="dark"] .cf-gtitle{color:#8ab4f8}
 .cf-gdesc{font-size:13px;color:var(--ink-muted);overflow-wrap:anywhere}
 @media (max-width:760px){ .cf-params,.cf-adform{grid-template-columns:1fr} .choice-grid.cf-src{grid-template-columns:repeat(2,minmax(0,1fr))} .cf-inline{flex-wrap:wrap} .cf-inline .input{flex-basis:100%} }
+
+/* ---------- Códigos promocionales (39-codigos.js) ---------- */
+.bz-promo summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--magenta-text);padding:4px 0;list-style-position:inside}
+.bz-promo .hint{display:flex;align-items:center;gap:6px;margin-top:6px}
+.bz-promo .hint svg{width:16px;height:16px;flex:none}
+.bz-code-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.bz-code-row .btn{flex:none}

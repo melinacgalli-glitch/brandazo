@@ -5,7 +5,9 @@
      planStatus  'prueba'   → vale hasta trialEndsAt; después la empresa pasa a Gratis (no se borra nada)
                  'activo'   → plan pagado (cuando exista el cobro) o activado a mano
                  'cortesia' → sin costo (Cafelito, Mel Galli)
+                 'regalo'   → código promocional (src/promo.js): vale hasta planEndsAt; después pasa a Gratis (no se borra nada)
      trialEndsAt Timestamp (solo en prueba)
+     planEndsAt  Timestamp (solo en regalo)
    Sin «plan» (empresas viejas): Gratis. Las empresas existentes se pasan a Pro cortesía con scripts/plan-empresa.js.
    La misma tabla está en public/js/32-planes.js (BZ_LIM): si cambia una, cambiar la otra. */
 const INF = 1e9;
@@ -27,6 +29,11 @@ function effectivePlan(t, nowMs) {
     const end = ms(t.trialEndsAt);
     if (end && nowMs < end) return { key, status, trialEndsAt: end, limits: LIMITS[key] };
     return { key: 'gratis', status: 'prueba-vencida', trialEndsAt: end, limits: LIMITS.gratis };
+  }
+  if (status === 'regalo') {
+    const end = ms(t.planEndsAt);
+    if (end && nowMs < end) return { key, status, planEndsAt: end, limits: LIMITS[key] };
+    return { key: 'gratis', status: 'regalo-vencido', planEndsAt: end, limits: LIMITS.gratis };
   }
   if (status === 'sin-plan') return { key: 'gratis', status, limits: LIMITS.gratis };
   return { key, status, limits: LIMITS[key] };

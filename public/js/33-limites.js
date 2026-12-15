@@ -24,6 +24,9 @@ function bzPlan(){
   if(st==='prueba'){ const end=ms(d.trialEndsAt);
     if(end&&now<end) return {key,status:st,end,days:Math.max(1,Math.ceil((end-now)/864e5)),lim:BZ_LIM[key]};
     return {key:'gratis',status:'prueba-vencida',end,lim:BZ_LIM.gratis}; }
+  if(st==='regalo'){ const end=ms(d.planEndsAt);
+    if(end&&now<end) return {key,status:st,end,days:Math.max(1,Math.ceil((end-now)/864e5)),lim:BZ_LIM[key],promo:d.promo||null};
+    return {key:'gratis',status:'regalo-vencido',end,lim:BZ_LIM.gratis,promo:d.promo||null}; }
   if(st==='sin-plan') return {key:'gratis',status:st,lim:BZ_LIM.gratis};
   return {key,status:st,lim:BZ_LIM[key]};
 }
@@ -75,6 +78,8 @@ function bzCanAdd(k,opts={}){
   if(typeof shell==='function'){ const _sh=shell; shell=function(active,title,inner){ const h=_sh(active,title,inner); const p=bzPlan(); if(!p) return h;
     let tag='';
     if(p.status==='prueba') tag=`<a class="desk badge ${p.days<=3?'badge-warn':'badge-brand'}" href="#/app/config/plan" title="Ver planes">Prueba ${BZ_PNAME[p.key]}: ${p.days} día${p.days>1?'s':''}</a>`;
+    else if(p.status==='regalo'&&p.days<=15) tag=`<a class="desk badge ${p.days<=3?'badge-warn':'badge-brand'}" href="#/app/config/plan" title="Ver planes">Tu regalo ${BZ_PNAME[p.key]} vence en ${p.days} día${p.days>1?'s':''}</a>`;
+    else if(p.status==='regalo-vencido') tag=`<a class="desk badge badge-warn" href="#/app/config/plan" title="Ver planes">Terminó tu regalo: plan Gratis</a>`;
     else if(p.status==='prueba-vencida') tag=`<a class="desk badge badge-warn" href="#/app/config/plan" title="Ver planes">Terminó la prueba: plan Gratis</a>`;
     return tag?h.replace('<button class="search" id="cmdk">',tag+'<button class="search" id="cmdk">'):h; }; }
 
@@ -83,6 +88,8 @@ function bzCanAdd(k,opts={}){
     const u=bzUsage(), L=p.lim, cur=BZ_PLANES.find(x=>x.k===p.key);
     const st=p.status==='prueba'?`Prueba gratis: te quedan <b>${p.days} día${p.days>1?'s':''}</b> (hasta el ${new Date(p.end).toLocaleDateString('es-AR')}). Después pasás al plan Gratis: no se borra nada, solo no vas a poder sumar más de lo que permite.`
       :p.status==='prueba-vencida'?'Terminó tu prueba del plan Equipo y ahora estás en Gratis. Tus datos siguen todos; para sumar más, pedí otro plan.'
+      :p.status==='regalo'?`${esc((p.promo&&p.promo.origin)||'Regalo')}: tenés el plan <b>${BZ_PNAME[p.key]}</b> sin costo hasta el <b>${new Date(p.end).toLocaleDateString('es-AR',{timeZone:'America/Argentina/Cordoba'})}</b> (te quedan ${p.days} día${p.days>1?'s':''}). Antes de esa fecha te avisamos para que elijas: pagar el plan o pasar al Gratis. No se borra nada.`
+      :p.status==='regalo-vencido'?`Terminó tu regalo del plan ${BZ_PNAME[(p.promo&&p.promo.plan)||'emprende']} y ahora estás en Gratis. Tus datos siguen todos: lo que supera el plan Gratis se puede ver pero no sumar más. Para seguir con todo, elegí un plan abajo.`
       :p.status==='cortesia'?'Plan sin costo (cortesía).':p.status==='sin-plan'?'Esta empresa todavía no tiene un plan asignado: funciona como Gratis.':'Plan activo.';
     const row=(t,used,max)=>{ const over=max<BZ_INF&&used>max; return `<div class="bz-use"><span>${t}</span><b style="${over?'color:var(--danger)':''}">${used==null?'':used.toLocaleString('es-AR')+' de '}${bzN(max)}</b></div>`; };
     const usage=`<section class="card" style="margin-bottom:24px"><div class="card-head"><div><h3>Plan actual</h3><p class="small muted">${esc(S.company.name)}</p></div><span class="badge badge-brand">${esc(cur.n)}</span></div>
