@@ -20,9 +20,9 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   const T = new Date('2026-11-18T12:00:00Z');
   await put('tenants/cafelito/contacts/c1', { name: 'Estudio Ruiz', phoneE164: '+5493515550187' });
   await put('tenants/cafelito/contacts/c2', { name: 'Azafrán', phoneE164: '+5493513061277' });
-  const op = (id, d) => put(`tenants/cafelito/opportunities/${id}`, { pipeline: 'cafelito-eventos', brand: U, owner: 'Melina', event: { type: 'Corporativo', date: '2026-12-12', guests: 80 }, estimate: { brandazoSubtotalMinor: 100000000 }, warnings: [], lostReason: null, nextFollowUpAt: T, createdAt: T, ...d });
-  await op('a1', { stage: 'ganada', contactId: 'c1', title: 'x · Estudio Ruiz · 2026-12-12', attribution: { utmSource: 'instagram', utmCampaign: 'fin-de-ano-empresas' }, won: { amountMinor: 130000000, depositMinor: 65000000, depositPaid: true, depositPaidAt: T, balancePaid: false, balancePaidAt: null } });
-  await op('a2', { stage: 'contactado', contactId: 'c2', title: 'x · Azafrán · 2026-12-12', attribution: null });
+  const op = (id, d) => put(`tenants/cafelito/opportunities/${id}`, { pipeline: 'cafelito-eventos', brand: U, owner: 'Melina', event: { type: 'Corporativo', date: '2030-12-12', guests: 80 }, estimate: { brandazoSubtotalMinor: 100000000 }, warnings: [], lostReason: null, nextFollowUpAt: T, createdAt: T, ...d });
+  await op('a1', { stage: 'ganada', contactId: 'c1', title: 'x · Estudio Ruiz · 2030-12-12', attribution: { utmSource: 'instagram', utmCampaign: 'fin-de-ano-empresas' }, won: { amountMinor: 130000000, depositMinor: 65000000, depositPaid: true, depositPaidAt: T, balancePaid: false, balancePaidAt: null } });
+  await op('a2', { stage: 'contactado', contactId: 'c2', title: 'x · Azafrán · 2030-12-12', attribution: null });
 
   const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
   const errs = []; page.on('pageerror', e => errs.push(e.message));
@@ -53,11 +53,11 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   await page.click('#layer .modal-foot [data-close]'); await page.waitForTimeout(300); if (await page.$('[data-discard]')) await page.click('[data-discard]');
   await page.goto(BASE + '#/app/crm/eventos'); await page.waitForSelector('#evcfg'); await page.click('#evcfg'); await page.waitForSelector('#blkd');
   ok(/Ocupadas \(con seña\):[\s\S]*12 dic[\s\S]*Estudio Ruiz/.test(await page.textContent('#layer')), 'Configurar muestra las fechas ocupadas con seña');
-  await page.fill('#blkd', '2026-12-24'); await page.fill('#blkn', 'Nochebuena'); await page.click('#blkok'); await page.waitForTimeout(1200);
+  await page.fill('#blkd', '2030-12-24'); await page.fill('#blkn', 'Nochebuena'); await page.click('#blkok'); await page.waitForTimeout(1200);
   const stt = await get('tenants/cafelito/settings/cafelito-eventos'); const bl = (((stt.fields || {}).blockedDates || {}).arrayValue || {}).values || [];
-  ok(bl.some(v => v.mapValue.fields.date.stringValue === '2026-12-24'), 'bloquear una fecha se guarda');
+  ok(bl.some(v => v.mapValue.fields.date.stringValue === '2030-12-24'), 'bloquear una fecha se guarda');
   ok(/24 dic[\s\S]*Nochebuena/.test(await page.textContent('.blk-list')), 'la fecha bloqueada aparece en la lista');
-  await page.click('[data-unblock="2026-12-24"]'); await page.waitForTimeout(1000); ok(!/24 dic/.test(await page.textContent('.blk-list')), 'desbloquear la quita');
+  await page.click('[data-unblock="2030-12-24"]'); await page.waitForTimeout(1000); ok(!/24 dic/.test(await page.textContent('.blk-list')), 'desbloquear la quita');
   await page.click('#layer .modal-foot [data-close]'); await page.waitForTimeout(200); if (await page.$('[data-discard]')) await page.click('[data-discard]');
   // Funnel con datos reales
   await page.evaluate(() => { S.brand = -1; }); await page.goto(BASE + '#/app/estrategia/funnel/f1'); await page.waitForTimeout(2500);
