@@ -1290,3 +1290,8 @@ input[type=date],input[type=time]{cursor:pointer}
   .bz-rep td{display:block;padding:0;border:0}.bz-rep td.bz-rc{grid-column:1/-1}
   .bz-rep td[data-l]::before{content:attr(data-l);display:block;font-size:12px;color:var(--muted)}
 }
+/* Campaña › Qué se pauta: subtítulos de los dos grupos */
+.cf-ph-t{font-size:14px;font-weight:600;margin:4px 0 10px}
+.cf-pz-head{flex-wrap:wrap;gap:12px}.cf-pz-head>div:first-child{flex:1 1 380px;min-width:0}
+.cf-pz-head .cf-head-acts{flex-wrap:wrap;align-items:flex-start}
+@media (max-width:640px){.cf-pz-head>div:first-child{flex-basis:100%}.cf-pz-head .cf-head-acts{width:100%}.cf-pz-head .cf-head-acts .btn{flex:1 1 100%;justify-content:center}}

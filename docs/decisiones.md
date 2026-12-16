@@ -306,3 +306,11 @@ Pedido de la web de cafelito.com.ar: la tienda vende tortas, café, merch, gift 
 - **Corrección a mano:** `unitManual: true` en el pedido; los avisos siguientes de la web no cambian la unidad.
 - **Pedidos ya cargados (16/12):** se pasan a Cafelito Coffee House el pedido de café de Laly (1797365801212-zx8hnl, llegó sin categoría) y la gift card CAFE-5CC54Z, con `unitManual`. Los otros 10 pedidos viejos sin categoría no se tocaron.
 - Pruebas: `functions/test/pedidos.test.js` (12) y `rules-test/e2e-tienda.js`.
+
+## 2026-12-16 · Campaña: «Qué se pauta» en una sola sección (v1.29.0)
+Melina: cargar el anuncio era redundante cuando la campaña pauta un posteo que ya está en Contenidos y publicado. Aprobó los puntos 1 a 4 de la propuesta (el 5, marcar «se pauta / solo orgánico» por posteo, quedó afuera).
+- La ficha de la campaña tiene **una sola sección**, «Qué se pauta en esta campaña» («Qué se publica…» en las orgánicas), en lugar de «Anuncios» y «Contenidos y piezas».
+- **Posteos de Contenidos:** se pautan tal cual («Usar publicación existente» en Meta). Se suman con «Sumar un posteo de Contenidos»; no se carga nada más.
+- **Piezas solo para pauta** (anuncios que no se publican en el perfil): «Crear pieza solo para pauta», con vista previa y link con seguimiento. El formulario ya no ofrece «usar un posteo existente».
+- **Sin duplicar:** un anuncio viejo que usaba un posteo (`c.ads` con `contentId`) se ve una sola vez, en la fila del posteo, con un link para abrirlo. No se borró ni se migró ningún dato.
+- El seguimiento sigue siendo de la campaña y aclara que sirve también para posteos existentes. «Exportar» separa posteos de Contenidos y piezas solo para pauta.

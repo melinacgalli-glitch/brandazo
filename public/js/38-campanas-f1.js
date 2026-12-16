@@ -179,7 +179,7 @@ function cfTrackingBlock(c){
   const meta=`utm_source=meta&utm_medium=paid_social&utm_campaign=${campCode(c)}&utm_content={{ad.name}}&utm_term={{adset.name}}`;
   const goog=`utm_source=google&utm_medium=cpc&utm_campaign=${campCode(c)}&utm_content={creative}&utm_term={keyword}`;
   const box=(id,title,where,val,on)=>`<div class="cf-param ${on?'on':''}"><div class="small"><b>${title}</b> <span class="muted">· pegalo en ${where}</span></div><div class="cf-inline"><input class="input mono" id="${id}" readonly value="${esc(val)}" aria-label="${title}"><button type="button" class="btn" data-cfcopy="${id}" data-ro-ok>${ic('copy')} Copiar</button></div></div>`;
-  return `<section class="card span-12"><div class="card-head"><div><h3>Seguimiento en los anuncios</h3><span class="small muted">Código de la campaña: <b class="mono">${code}</b>. Así cada registro o venta que llega por un anuncio queda atado a esta campaña.</span></div></div>
+  return `<section class="card span-12"><div class="card-head"><div><h3>Seguimiento en los anuncios</h3><span class="small muted">Código de la campaña: <b class="mono">${code}</b>. Así cada registro o venta que llega por un anuncio queda atado a esta campaña. Sirve igual si pautás un posteo ya publicado: en Meta, con «Usar publicación existente», el campo «Parámetros de URL» sigue estando en el anuncio.</span></div></div>
     <div class="cf-params">${box('cfpm','Meta Ads','«Parámetros de URL» (nivel anuncio → Seguimiento)',meta,s==='meta')}${box('cfpg','Google Ads','«Sufijo de URL final» (Configuración de la campaña → URL)',goog,s==='google')}</div></section>`;
 }
 function cfPixelAlert(c){
@@ -211,10 +211,8 @@ campDetail=function(c){
   <section class="card span-4"><h3 style="margin-bottom:12px">Configuración</h3><dl class="kv" style="grid-template-columns:auto 1fr"><dt>Origen</dt><dd style="font-family:inherit">${esc(cfSrcName(c))}</dd><dt>Audiencia</dt><dd style="font-family:inherit">${esc(c.audience)}</dd><dt>Objetivo estratégico</dt><dd style="font-family:inherit">${edCampObjDd(c)}</dd><dt>Funnel</dt><dd style="font-family:inherit">${fForCamp(c.id).map(f=>{ const l=f.campaigns.find(x=>x.id===c.id); return `<a href="#/app/estrategia/funnel/${f.id}">${esc(f.name)}</a> <span class="small muted">· aporte ${num(fCampTarget(f,l))} ${esc(f.goalType.toLowerCase())}</span>`; }).join('<br>')||'Sin funnel'}</dd><dt>Buyer personas</dt><dd style="font-family:inherit">${(c.personas||[]).map(id=>m.personas.find(p=>p.id===id)).filter(Boolean).map(p=>`<a href="#/app/estrategia/personas">${esc(p.name)}</a>`).join(', ')||'Sin vincular'}</dd><dt>Canales</dt><dd style="font-family:inherit">${esc((c.channels||[]).join(', '))}</dd><dt>Segmento</dt><dd style="font-family:inherit">${esc(c.segment)}</dd><dt>Presupuesto</dt><dd>${c.budget?money(c.budget):'—'}</dd></dl>
    <div style="margin-top:16px"><div class="small muted" style="margin-bottom:6px">Objetivos vinculados</div><div class="links">${objs.map(o=>`<a class="link-chip" href="#/app/estrategia/okr">${ic('target')}${esc(o.title)}</a>`).join('')||'<span class="small muted">Ninguno</span>'}</div></div></section>
   ${cfResultsTable(c)}
-  ${cfAdsBlock(c)}
-  ${cfTrackingBlock(c)}
-  <section class="card span-12"><div class="card-head"><h3>Contenidos y piezas (${conts.length})</h3><div class="cf-head-acts">${canE?`<button class="btn btn-sm" id="addcont">${ic('plus')} Agregar contenido</button>`:''}<a class="btn btn-sm btn-ghost" href="#/app/contenidos/lista">Ver en Contenidos</a></div></div>
-   ${conts.length?`<div class="table-wrap"><table class="t"><thead><tr><th>Pieza</th><th>Fecha</th><th>Canal</th><th class="hide-m">Intención</th><th class="hide-m">Idea</th><th>Estado</th><th class="num hide-m">Alcance</th></tr></thead><tbody>${conts.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>`<tr data-open="${x.id}" style="cursor:pointer"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.format)}</div><div class="small mobile-only" style="gap:6px;align-items:center;margin-top:4px">${edIntentLabel(cNorm(x).intent)} · ${edIdeaBadge(x)}</div></td><td class="mono small">${fdate(x.date)}</td><td>${esc(x.channel)}</td><td class="hide-m">${edIntentLabel(cNorm(x).intent)}</td><td class="hide-m">${edIdeaBadge(x)}</td><td><span class="${stBadge(x.status)}">${esc(x.status)}</span></td><td class="num hide-m">${x.metrics?num(x.metrics.reach):'—'}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty"><p class="small muted">Todavía no hay contenidos asociados.</p></div>'}</section></div>`+campSales(c);
+  ${cfPiecesBlock(c,conts)}
+  ${cfTrackingBlock(c)}</div>`+campSales(c);
 };
 
 /* Sin objetivo de venta: la campaña lo avisa (sobre todo las importadas, que llegan sin él) */
@@ -474,14 +472,27 @@ function cfAdPreview(c,a,mode){
   return `<div class="cf-feed"><div class="cf-fh">${av}<div><b>${h}</b><div class="small muted">Publicidad</div></div></div>${a.text?`<div class="cf-ft">${esc(a.text)}</div>`:''}<div class="cf-fm">${mediaHtml}${media.length>1?`<span class="cf-count">1/${media.length}</span>`:''}</div>
     <div class="cf-fb"><div><div class="small muted">${esc(cfHost(a.url).toUpperCase())}</div><b>${esc(a.title||'')}</b></div><span class="btn btn-sm">${esc(a.button||'Más información')}</span></div></div>`;
 }
-function cfAdsBlock(c){
-  const ads=c.ads||[], canE=cfCanEdit();
-  return `<section class="card span-12" id="cfads"><div class="card-head"><div><h3>Anuncios (${ads.length})</h3><span class="small muted">Cómo se ve cada anuncio publicado y el link con seguimiento para pegar en ${esc(cfSrcName(c))}.</span></div>${canE?`<button class="btn btn-sm btn-primary" id="adadd">${ic('plus')} Agregar anuncio</button>`:''}</div>
-   ${ads.length?`<div class="cf-ads">${ads.map(a=>{ const fu=cfAdUrl(c,a); return `<article class="cf-ad"><div class="cf-ad-h"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.format||'')}${a.contentId?' · posteo existente':''}</div></div>${canE?`<div class="cf-acts"><button class="btn btn-sm btn-ghost" data-adedit="${a.id}" aria-label="Editar anuncio ${esc(a.name)}">${ic('edit')}</button><button class="btn btn-sm btn-ghost" data-addel="${a.id}" aria-label="Borrar anuncio ${esc(a.name)}">${ic('trash')}</button></div>`:''}</div>
+/* «Qué se pauta en esta campaña»: una sola lista.
+   - Posteos de Contenidos: se pautan tal cual («Usar publicación existente» en Meta); no se vuelven a cargar.
+   - Piezas solo para pauta (c.ads sin contentId): anuncios que no se publican en el perfil, con su vista previa y su link.
+   Un anuncio viejo que usaba un posteo (c.ads con contentId) se muestra una sola vez, como posteo publicado. */
+function cfPiecesBlock(c,conts){
+  const canE=cfCanEdit(), paid=cfPaid(c), all=c.ads||[], only=all.filter(a=>!a.contentId), viaAd=all.filter(a=>a.contentId);
+  const posts=conts.slice(); viaAd.forEach(a=>{ if(!posts.some(x=>x.id===a.contentId)){ const ct=M().contents.find(x=>x.id===a.contentId); if(ct) posts.push(ct); } });
+  posts.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const adOf=id=>viaAd.find(a=>a.contentId===id), n=posts.length+(paid?only.length:0);
+  const postRow=x=>{ const ad=adOf(x.id); return `<tr data-open="${x.id}" style="cursor:pointer"><td><b>${esc(x.title)}</b><div class="small muted">${esc(x.format)}${ad&&canE?` · <a href="#" data-adedit="${ad.id}" data-stop>anuncio «${esc(ad.name)}»</a>`:''}</div><div class="small mobile-only" style="gap:6px;align-items:center;margin-top:4px">${edIntentLabel(cNorm(x).intent)} · ${edIdeaBadge(x)}</div></td><td class="mono small">${fdate(x.date)}</td><td>${esc(x.channel)}</td><td class="hide-m">${edIntentLabel(cNorm(x).intent)}</td><td class="hide-m">${edIdeaBadge(x)}</td><td><span class="${stBadge(x.status)}">${esc(x.status)}</span></td><td class="num hide-m">${x.metrics?num(x.metrics.reach):'—'}</td></tr>`; };
+  const postsHtml=posts.length?`<div class="table-wrap"><table class="t"><thead><tr><th>Pieza</th><th>Fecha</th><th>Canal</th><th class="hide-m">Intención</th><th class="hide-m">Idea</th><th>Estado</th><th class="num hide-m">Alcance</th></tr></thead><tbody>${posts.map(postRow).join('')}</tbody></table></div>`
+    :`<p class="small muted">Todavía no hay posteos de Contenidos en esta campaña.</p>`;
+  const adCard=a=>{ const fu=cfAdUrl(c,a); return `<article class="cf-ad"><div class="cf-ad-h"><div><b>${esc(a.name)}</b><div class="small muted">${esc(a.format||'')} · solo para pauta</div></div>${canE?`<div class="cf-acts"><button class="btn btn-sm btn-ghost" data-adedit="${a.id}" aria-label="Editar la pieza ${esc(a.name)}">${ic('edit')}</button><button class="btn btn-sm btn-ghost" data-addel="${a.id}" aria-label="Borrar la pieza ${esc(a.name)}">${ic('trash')}</button></div>`:''}</div>
      ${cfSource(c)!=='google'&&a.format!=='Búsqueda'?`<div class="seg cf-mode" role="tablist" aria-label="Vista"><button data-admode="${a.id}|feed" aria-pressed="${a.format!=='Historia'}" data-ro-ok>Feed</button><button data-admode="${a.id}|story" aria-pressed="${a.format==='Historia'}" data-ro-ok>Historia</button></div>`:''}
      <div class="cf-prev" data-adprev="${a.id}">${cfAdPreview(c,a,a.format==='Historia'?'story':'feed')}</div>
-     ${fu?`<div class="field" style="margin:12px 0 0"><label class="small" for="adu-${a.id}">Link con seguimiento</label><div class="cf-inline"><input class="input mono" id="adu-${a.id}" readonly value="${esc(fu)}"><button type="button" class="btn btn-sm" data-cfcopy="adu-${a.id}" data-ro-ok>${ic('copy')} Copiar</button></div></div>`:'<p class="small muted" style="margin-top:12px">Sin link de destino.</p>'}</article>`; }).join('')}</div>`
-   :`<div class="empty"><p class="small muted">Todavía no cargaste anuncios. Sumá cada anuncio con su imagen o video, o elegí un posteo que ya tengas en Contenidos, y mirá cómo queda antes de publicarlo.</p></div>`}</section>`;
+     ${fu?`<div class="field" style="margin:12px 0 0"><label class="small" for="adu-${a.id}">Link con seguimiento</label><div class="cf-inline"><input class="input mono" id="adu-${a.id}" readonly value="${esc(fu)}"><button type="button" class="btn btn-sm" data-cfcopy="adu-${a.id}" data-ro-ok>${ic('copy')} Copiar</button></div></div>`:'<p class="small muted" style="margin-top:12px">Sin link de destino.</p>'}</article>`; };
+  return `<section class="card span-12" id="cfads"><div class="card-head cf-pz-head"><div><h3>${paid?'Qué se pauta en esta campaña':'Qué se publica en esta campaña'} (${n})</h3><span class="small muted">${paid?`Los posteos que ya publicaste se pautan tal cual (en ${esc(cfSrcName(c))}: «Usar publicación existente»): no hace falta cargarlos de nuevo. Cargá acá solo las piezas que se hacen únicamente para la pauta.`:'Los posteos de Contenidos que forman parte de esta campaña.'}</span></div>
+    <div class="cf-head-acts">${canE?`<button class="btn btn-sm" id="addcont">${ic('plus')} Sumar un posteo de Contenidos</button>${paid?`<button class="btn btn-sm btn-primary" id="adadd">${ic('plus')} Crear pieza solo para pauta</button>`:''}`:''}<a class="btn btn-sm btn-ghost" href="#/app/contenidos/lista">Ver en Contenidos</a></div></div>
+   <h4 class="cf-ph-t">Posteos de Contenidos <span class="muted">(${posts.length})</span></h4>${postsHtml}
+   ${paid?`<h4 class="cf-ph-t" style="margin-top:20px">Piezas solo para pauta <span class="muted">(${only.length})</span></h4>
+   ${only.length?`<div class="cf-ads">${only.map(adCard).join('')}</div>`:`<p class="small muted">No hay piezas solo para pauta. Hacen falta solo si el anuncio no se publica en el perfil: ahí cargás su imagen o video, el texto y el botón, y ves cómo queda.</p>`}`:''}</section>`;
 }
 function campAdForm(c,aid){
   const ex=aid?(c.ads||[]).find(x=>x.id===aid):null, google=cfSource(c)==='google';
@@ -489,16 +500,16 @@ function campAdForm(c,aid){
   if(!a.url){ const web=((M().kits||{}).__marca||{info:{}}).info.web||''; if(web) a.url=web; }
   const posts=M().contents.filter(x=>x.brand===c.brand&&!['Blog','Email'].includes(x.channel)).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
   const cloud=typeof cloudCo==='function'&&cloudCo();
-  const draw=()=>{ modal(ex?'Editar anuncio':'Nuevo anuncio',`<div class="cf-adform"><div>
+  const draw=()=>{ modal(ex?(ex.contentId?'Editar anuncio':'Editar pieza solo para pauta'):'Nueva pieza solo para pauta',`<div class="cf-adform"><div>
     ${F('an','Nombre del anuncio',`value="${esc(a.name)}" maxlength="80" placeholder="Ej.: Video 15s · dueñas de negocio"`,'Usá el mismo nombre que en la plataforma: así el link lo identifica.')}
     ${google?'':`<div class="form-grid"><div class="field"><label for="af">Formato</label><select class="select" id="af">${CF_FMT_META.map(f=>`<option ${f===a.format?'selected':''}>${f}</option>`).join('')}</select></div><div class="field"><label for="ab">Botón</label><select class="select" id="ab">${CF_BTN.map(f=>`<option ${f===a.button?'selected':''}>${f}</option>`).join('')}</select></div></div>
-     <div class="field"><label for="ac">Usar un posteo existente (opcional)</label><select class="select" id="ac"><option value="">No, subo las piezas acá</option>${posts.map(p=>`<option value="${p.id}" ${p.id===a.contentId?'selected':''}>${esc(p.title)} · ${esc(p.format)} · ${fdate(p.date)}</option>`).join('')}</select><span class="hint">Toma sus imágenes o video y su texto, y lo suma a los contenidos de esta campaña.</span></div>
+     ${ex&&ex.contentId?`<div class="field"><label for="ac">Posteo que se pauta</label>`:'<div hidden>'}<select class="select" id="ac"><option value="">No, subo las piezas acá</option>${posts.map(p=>`<option value="${p.id}" ${p.id===a.contentId?'selected':''}>${esc(p.title)} · ${esc(p.format)} · ${fdate(p.date)}</option>`).join('')}</select><span class="hint">Toma sus imágenes o video y su texto. Si elegís «No», queda como pieza solo para pauta.</span></div>
      ${a.contentId?'':`<div class="field"><span class="label">Imagen o video</span>${cloud?`<div class="upload" id="adup" role="button" tabindex="0">${ic('upload')} Subir imagen o video</div><ul class="small" id="adprog" style="list-style:none;margin-top:6px"></ul>`:'<span class="small muted">Las piezas se suben en la versión en la nube.</span>'}${(a.media||[]).length?`<div class="cf-mlist">${a.media.map((f,i)=>`<span class="badge">${esc(f.n)} <button type="button" class="icon-btn" data-admrm="${i}" aria-label="Quitar ${esc(f.n)}">${ic('x')}</button></span>`).join('')}</div>`:''}</div>`}`}
     <div class="field"><label for="at">${google?'Descripción':'Texto principal'}</label><textarea class="input" id="at" rows="3" maxlength="${google?90:2200}">${esc(google?a.desc:a.text)}</textarea>${google?'<span class="hint">Hasta 90 caracteres.</span>':''}</div>
     ${F('ati',google?'Título':'Título (debajo de la imagen)',`value="${esc(a.title)}" maxlength="${google?30:80}"`,google?'Hasta 30 caracteres. Google combina varios títulos; acá cargás el principal.':'')}
     ${F('au','Link de destino',`value="${esc(a.url)}" inputmode="url" maxlength="300" placeholder="https://www.tusitio.com/pagina"`,'Brandazo le agrega el código de seguimiento.')}
    </div><div><div class="small muted" style="margin-bottom:6px">Vista previa</div><div class="cf-prev" id="adpv">${cfAdPreview(c,a,a.format==='Historia'?'story':'feed')}</div></div></div>`,
-   `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="adok">${ex?'Guardar':'Agregar anuncio'}</button>`,{cls:'modal-lg'});
+   `<button class="btn" data-close>Cancelar</button><button class="btn btn-primary" id="adok">${ex?'Guardar':'Agregar pieza'}</button>`,{cls:'modal-lg'});
    layerDirty=true;
    const read=()=>{ a.name=$('#an').value.trim(); const t=$('#at').value; if(google) a.desc=t; else a.text=t; a.title=$('#ati').value.trim(); a.url=$('#au').value.trim(); if($('#af')) a.format=$('#af').value; if($('#ab')) a.button=$('#ab').value; };
    const pv=()=>{ read(); $('#adpv').innerHTML=cfAdPreview(c,a,a.format==='Historia'?'story':'feed'); };
@@ -516,7 +527,7 @@ function campAdForm(c,aid){
      if(google&&!a.title) ok=fieldErr($('#ati'),'Poné el título del anuncio')&&ok; if(!ok) return;
      if(a.contentId){ a.media=[]; const ct=M().contents.find(x=>x.id===a.contentId); if(ct&&!ct.campaign) ct.campaign=c.id; }
      c.ads=c.ads||[]; const i=c.ads.findIndex(x=>x.id===a.id); if(i>=0) c.ads[i]=a; else c.ads.push(a);
-     logAct(`${ex?'Editaste':'Agregaste'} el anuncio ${a.name} en ${c.name}`); layerDirty=false; closeLayer(); render(); toast(ex?'Anuncio guardado':'Anuncio agregado'); };
+     logAct(`${ex?'Editaste':'Agregaste'} el anuncio ${a.name} en ${c.name}`); layerDirty=false; closeLayer(); render(); toast(ex?'Guardado':'Pieza agregada'); };
   };
   draw();
 }
@@ -537,7 +548,11 @@ function campExportOne(c){
     ['Ventas comprobadas (ARS)',p?cfMoneyCsv(p.minor):'Sin datos'],['Cantidad comprobada',p?`${p.n} ${p.what}`:'Sin datos'],[],
     ['Resultados por período (según la plataforma)'],['Desde','Hasta','Origen','Inversión (ARS)','Moneda original','Importe original','Tipo de cambio','Alcance','Impresiones','Clics','Resultados','Qué es el resultado','Valor de conversiones (ARS)','Cargado por','Archivo']];
   (c.results||[]).slice().sort((a,b)=>a.from.localeCompare(b.from)).forEach(x=>rows.push([cfDateFull(x.from),cfDateFull(x.to),x.origin==='csv'?'Archivo':'A mano',cfMoneyCsv(x.spendMinor),x.currency||'ARS',x.origMinor!=null?cfMoneyCsv(x.origMinor):'',x.rate||'',x.reach??'',x.impr??'',x.clicks??'',x.conv??'',x.convLabel||'',cfMoneyCsv(x.valueMinor),x.by||'',x.file||'']));
-  if((c.ads||[]).length){ rows.push([],['Anuncios'],['Nombre','Formato','Título','Texto','Botón','Link con seguimiento']); c.ads.forEach(a=>rows.push([a.name,a.format||'',a.title||'',a.text||a.desc||'',a.button||'',cfAdUrl(c,a)])); }
+  // Qué se pauta: posteos publicados (una sola vez, aunque un anuncio viejo los use) y piezas solo para pauta
+  const pIds=new Set(M().contents.filter(x=>x.campaign===c.id).map(x=>x.id)); (c.ads||[]).forEach(a=>{ if(a.contentId) pIds.add(a.contentId); });
+  const pList=M().contents.filter(x=>pIds.has(x.id)).sort((a,b)=>String(a.date).localeCompare(String(b.date))), only=(c.ads||[]).filter(a=>!a.contentId);
+  if(pList.length){ rows.push([],['Posteos de Contenidos'],['Pieza','Fecha','Canal','Formato','Estado','Alcance']); pList.forEach(x=>rows.push([x.title||'',x.date||'',x.channel||'',x.format||'',x.status||'',x.metrics&&x.metrics.reach!=null?x.metrics.reach:''])); }
+  if(only.length){ rows.push([],['Piezas solo para pauta'],['Nombre','Formato','Título','Texto','Botón','Link con seguimiento']); only.forEach(a=>rows.push([a.name,a.format||'',a.title||'',a.text||a.desc||'',a.button||'',cfAdUrl(c,a)])); }
   downloadCsv(`campana-${campCode(c)}-${cfToday()}.csv`,rows);
 }
 function campExportCompare(){
@@ -576,7 +591,7 @@ function campExportCompare(){
     on('#cfdup',()=>campDuplicate(c)); on('#cfdel',()=>campDelete(c));
     $$('[data-resedit]').forEach(b=>b.onclick=()=>campResultForm(c,b.dataset.resedit));
     $$('[data-resdel]').forEach(b=>b.onclick=()=>campResultDelete(c,b.dataset.resdel));
-    $$('[data-adedit]').forEach(b=>b.onclick=()=>campAdForm(c,b.dataset.adedit));
+    $$('[data-adedit]').forEach(b=>b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); campAdForm(c,b.dataset.adedit); });
     $$('[data-addel]').forEach(b=>b.onclick=()=>campAdDelete(c,b.dataset.addel));
     $$('[data-admode]').forEach(b=>b.onclick=()=>{ const [aid,mode]=b.dataset.admode.split('|'), a=(c.ads||[]).find(x=>x.id===aid); if(!a) return; const box=$(`[data-adprev="${aid}"]`); if(box) box.innerHTML=cfAdPreview(c,{...a,format:mode==='story'?'Historia':(a.format==='Historia'?'Imagen':a.format)},mode); b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b))); });
     $$('[data-cfpix]').forEach(b=>b.onclick=()=>{ brandModal(+b.dataset.cfpix,{pixels:true}); setTimeout(()=>{ const f=$(cfSource(c)==='google'?'#bgt':'#bpx'); if(f) f.focus(); },60); });

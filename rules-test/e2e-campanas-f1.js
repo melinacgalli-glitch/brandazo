@@ -144,22 +144,42 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cf1-'));
   await go(M, '#/app/campanas/leg1'); await M.click('#cfdup'); await wait(600); await flush(M);
   cs = await camps(); const dup = cs.find(c => c.name === 'Campaña de tráfico (copia)');
   ok(dup && dup.status === 'Borrador' && dup.results.length === 0 && dup.spent === 0 && dup.utm && dup.utm !== 'campana-de-trafico', 'duplicar crea un borrador sin resultados y con código propio');
-  // Anuncio con posteo existente (C)
-  await go(M, '#/app/campanas/leg1'); await open(M, '#adadd', '#an');
-  await M.selectOption('#ac', 'ct1'); await wait(300);
+  // Qué se pauta (C): un posteo publicado se suma tal cual; «Crear pieza solo para pauta» solo para lo que no se publica en el perfil
+  await go(M, '#/app/campanas/leg1'); await M.waitForSelector('#cfads');
+  let pz = (await M.textContent('#cfads')).replace(/\s+/g, ' ');
+  ok(/Qué se pauta en esta campaña \(0\)/.test(pz) && /no hace falta cargarlos de nuevo/.test(pz) && !/Todavía no cargaste anuncios/.test(pz) && !(await M.$('h3:text-is("Anuncios (0)")')), 'una sola sección «Qué se pauta», sin «Anuncios» aparte');
+  await open(M, '#addcont', '#layer input[value="ct1"]'); await M.check('#layer input[value="ct1"]'); await M.click('#ok'); await wait(400); await flush(M);
+  let conts = await state(T, 'm_contents');
+  pz = (await M.textContent('#cfads')).replace(/\s+/g, ' ');
+  ok(conts.find(x => x.id === 'ct1').campaign === 'leg1' && /Posteos de Contenidos \(1\)/.test(pz) && /Reel ebook/.test(pz) && /Piezas solo para pauta \(0\)/.test(pz) && ((await camps()).find(c => c.id === 'leg1').ads || []).length === 0, 'el posteo publicado se suma tal cual, sin cargar un anuncio');
+  // Un anuncio viejo que usaba ese mismo posteo se ve una sola vez
+  await M.evaluate(() => { const c = cfLive(M().campaigns.find(x => x.id === 'leg1')); c.ads = [{ id: 'adold', name: 'Reel ebook', format: 'Video', text: 'Descargá el ebook gratis', title: '', desc: '', button: 'Más información', url: '', contentId: 'ct1', media: [] }]; render(); });
+  await wait(300); pz = (await M.textContent('#cfads')).replace(/\s+/g, ' ');
+  ok((pz.match(/Reel ebook/g) || []).length === 2 && /anuncio «Reel ebook»/.test(pz) && /Qué se pauta en esta campaña \(1\)/.test(pz), 'un anuncio que usaba un posteo ya asociado no se duplica (se ve en la fila del posteo)');
+  await M.click('[data-adedit="adold"]'); await M.waitForSelector('#an');
+  ok(await M.$('#layer [data-open]') === null && /Posteo que se pauta/.test(await M.textContent('#layer')), 'el anuncio viejo se puede abrir y muestra el posteo que pauta');
+  await M.$eval('#layer .modal-foot [data-close]', x => x.click()); await wait(200);
+  await M.evaluate(() => { const c = cfLive(M().campaigns.find(x => x.id === 'leg1')); c.ads = []; render(); }); await flush(M);
+  // Pieza solo para pauta
+  await open(M, '#adadd', '#an');
+  ok(/Nueva pieza solo para pauta/.test(await M.textContent('#layer')) && !(await M.isVisible('#ac')), 'la pieza solo para pauta no ofrece volver a cargar un posteo');
+  await M.fill('#an', 'Video 15s'); await M.fill('#at', 'Descargá el ebook gratis'); await M.dispatchEvent('#at', 'input');
   await M.fill('#au', 'www.melgalli.com.ar/ebook'); await M.dispatchEvent('#au', 'input');
-  ok(/Descargá el ebook gratis/.test(await M.textContent('#adpv')) && /Publicidad/.test(await M.textContent('#adpv')), 'la vista previa toma el texto del posteo existente');
+  ok(/Descargá el ebook gratis/.test(await M.textContent('#adpv')) && /Publicidad/.test(await M.textContent('#adpv')), 'la vista previa de la pieza muestra el texto y «Publicidad»');
   await M.click('#adok'); await wait(500); await flush(M);
-  lg = (await camps()).find(c => c.id === 'leg1'); const conts = await state(T, 'm_contents');
-  ok(lg.ads.length === 1 && lg.ads[0].contentId === 'ct1' && lg.ads[0].name === 'Reel ebook' && conts.find(x => x.id === 'ct1').campaign === 'leg1', 'el anuncio queda con el posteo y el posteo se suma a la campaña');
+  lg = (await camps()).find(c => c.id === 'leg1'); conts = await state(T, 'm_contents');
+  pz = (await M.textContent('#cfads')).replace(/\s+/g, ' ');
+  ok(lg.ads.length === 1 && !lg.ads[0].contentId && lg.ads[0].name === 'Video 15s' && /Piezas solo para pauta \(1\)/.test(pz) && /Qué se pauta en esta campaña \(2\)/.test(pz), 'la pieza queda como «solo para pauta» y la sección cuenta 2');
   const adUrl = await M.$eval('[id^="adu-"]', i => i.value);
-  ok(adUrl === 'https://www.melgalli.com.ar/ebook?utm_source=meta&utm_medium=paid_social&utm_campaign=campana-de-trafico&utm_content=reel-ebook', 'el link del anuncio lleva el código de la campaña y el nombre del anuncio');
+  ok(adUrl === 'https://www.melgalli.com.ar/ebook?utm_source=meta&utm_medium=paid_social&utm_campaign=campana-de-trafico&utm_content=video-15s', 'el link de la pieza lleva el código de la campaña y su nombre');
+  ok(/Usar publicación existente/.test(await M.textContent('main')), 'el seguimiento aclara que sirve también para posteos ya publicados');
+  if (process.env.SHOTS) { await M.$eval('#cfads', e => e.scrollIntoView()); await M.screenshot({ path: process.env.SHOTS + '/pauta-1280.png' }); await M.setViewportSize({ width: 390, height: 844 }); await wait(300); await M.$eval('#cfads', e => e.scrollIntoView()); await M.screenshot({ path: process.env.SHOTS + '/pauta-390.png' }); await M.setViewportSize({ width: 1280, height: 900 }); }
   await M.click('[data-admode$="|story"]'); await wait(200);
   ok(await M.$('.cf-story') !== null, 'el anuncio se puede ver como historia');
   // Exportar (CSV real)
   const [dl] = await Promise.all([M.waitForEvent('download'), M.click('#exp')]);
   const csv = fs.readFileSync(await dl.path(), 'utf8');
-  ok(/campana-de-trafico/.test(dl.suggestedFilename()) && /4000,25/.test(csv) && /Reel ebook/.test(csv) && /Ventas comprobadas/.test(csv), 'Exportar descarga un CSV con inversión, cargas, anuncios y ventas comprobadas');
+  ok(/campana-de-trafico/.test(dl.suggestedFilename()) && /4000,25/.test(csv) && /Posteos de Contenidos/.test(csv) && /Reel ebook/.test(csv) && /Piezas solo para pauta/.test(csv) && /Video 15s/.test(csv) && /Ventas comprobadas/.test(csv), 'Exportar descarga un CSV con inversión, cargas, posteos, piezas solo para pauta y ventas comprobadas');
   await go(M, '#/app/campanas');
   const [dl2] = await Promise.all([M.waitForEvent('download'), M.click('#exp')]);
   const csv2 = fs.readFileSync(await dl2.path(), 'utf8');
