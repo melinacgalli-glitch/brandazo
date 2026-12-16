@@ -26,7 +26,7 @@ before(() => { admin.initializeApp({ projectId: 'demo-brandazo' }); db = admin.f
 
 test('un pedido pagado se guarda con su mes de pago, campaña y el cliente como contacto', async () => {
   const r = await send(order('P-1001', 'paid')); assert.strictEqual(r.status, 201, JSON.stringify(r.body));
-  assert.strictEqual(r.body.contact.match, 'new'); assert.deepStrictEqual(r.body.order, { status: 'paid', counted: true });
+  assert.strictEqual(r.body.contact.match, 'new'); assert.deepStrictEqual(r.body.order, { status: 'paid', counted: true, units: [{ unit: 'Cafelito Cakes', amountMinor: 4500000 }] });
   const o = (await db.doc(`${T()}/orders/P-1001`).get()).data();
   assert.strictEqual(o.paidMonth, '2026-11'); assert.strictEqual(o.utmCampaign, 'dia-de-la-madre'); assert.strictEqual(o.brand, 'Cafelito Cakes'); assert.strictEqual(o.totalMinor, 4500000);
   const c = (await db.doc(`${T()}/contacts/${o.contactId}`).get()).data();
@@ -76,4 +76,44 @@ test('si la venta ya se había cargado a mano con el mismo n.º de pago, la web 
   assert.strictEqual((await db.doc(`${T()}/orders/W-5001`).get()).exists, false, 'no crea otra venta');
   const o = (await db.doc(`${T()}/orders/MP-777001`).get()).data(); assert.strictEqual(o.orderId, 'W-5001'); assert.ok(o.manualMergedAt);
   const c = (await db.doc(`${T()}/contacts/cman`).get()).data(); assert.strictEqual(c.orderCount, 1); assert.strictEqual(c.orderSpentMinor, 6300000);
+});
+
+const it = (name, category, unitPriceMinor, quantity = 1) => ({ name, ...(category ? { category } : {}), quantity, unitPriceMinor });
+test('unidad según la categoría: Tortas → Cakes; Café en grano, Merch y Gift card → Coffee House; Academy → Academy', async () => {
+  for (const [id, cat, unit] of [['C-1', 'Tortas', 'Cafelito Cakes'], ['C-2', 'Café en grano', 'Cafelito Coffee House'], ['C-3', 'cafe en grano', 'Cafelito Coffee House'], ['C-4', 'Merch', 'Cafelito Coffee House'], ['C-5', 'Gift card', 'Cafelito Coffee House'], ['C-6', 'Academy', 'Cafelito Academy']]) {
+    const r = await send(order(id, 'paid', { totalMinor: 1000000, items: [it('Producto', cat, 1000000)], payment: { provider: 'mercadopago', paymentId: 'pay-' + id } }));
+    assert.strictEqual(r.status, 201, JSON.stringify(r.body)); assert.ok(!r.body.warnings.some(w => w.code === 'UNKNOWN_CATEGORY'), id);
+    const o = (await db.doc(`${T()}/orders/${id}`).get()).data();
+    assert.strictEqual(o.brand, unit, id); assert.deepStrictEqual(o.brands, [unit]); assert.deepStrictEqual(o.units, [{ brand: unit, amountMinor: 1000000 }]); assert.strictEqual(o.items[0].unit, unit);
+  }
+});
+test('sin categoría o con una desconocida: queda en Cakes y avisa', async () => {
+  const r = await send(order('C-7', 'paid', { totalMinor: 300000, items: [it('Algo', null, 100000), it('Otra cosa', 'Velas', 200000)], payment: { provider: 'mercadopago', paymentId: 'pay-C-7' } }));
+  assert.strictEqual(r.status, 201); const w = r.body.warnings.find(x => x.code === 'UNKNOWN_CATEGORY');
+  assert.ok(w && /sin categoría/.test(w.message) && /Velas/.test(w.message) && /Cafelito Cakes/.test(w.message), JSON.stringify(r.body.warnings));
+  assert.strictEqual((await db.doc(`${T()}/orders/C-7`).get()).data().brand, 'Cafelito Cakes');
+});
+test('pedido con productos de varias unidades: reparte el importe por producto, con el descuento en proporción y exacto al centavo', async () => {
+  const items = [it('Lemon Rouge', 'Tortas', 6000000), it('Café de especialidad 250 g', 'Café en grano', 1150000, 2), it('Taller de latte art', 'Academy', 1)];
+  const r = await send(order('MIX-1', 'paid', { totalMinor: 8300000 - 830001 + 1, discountMinor: 830000, items, payment: { provider: 'mercadopago', paymentId: 'pay-MIX-1' }, customer: { name: 'Mix Pérez', email: 'mix@example.com' } }));
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  const o = (await db.doc(`${T()}/orders/MIX-1`).get()).data(), total = 7470000;
+  assert.strictEqual(o.totalMinor, total); assert.strictEqual(o.units.reduce((a, u) => a + u.amountMinor, 0), total, 'las partes suman el total');
+  assert.deepStrictEqual(o.units.map(u => u.brand), ['Cafelito Cakes', 'Cafelito Coffee House', 'Cafelito Academy']);
+  assert.strictEqual(o.units[1].amountMinor, Math.floor(total * 2300000 / 8300001)); assert.ok(o.units[2].amountMinor <= 1);
+  assert.strictEqual(o.brand, 'Cafelito Cakes'); assert.deepStrictEqual(o.brands, ['Cafelito Cakes', 'Cafelito Coffee House', 'Cafelito Academy']);
+  assert.deepStrictEqual(o.items.map(i => i.unit), ['Cafelito Cakes', 'Cafelito Coffee House', 'Cafelito Academy']);
+  const c = (await db.doc(`${T()}/contacts/${o.contactId}`).get()).data();
+  assert.strictEqual(c.orderCount, 1, 'sigue siendo un solo pedido'); assert.strictEqual(c.orderSpentMinor, total); assert.ok(['Cafelito Cakes', 'Cafelito Coffee House', 'Cafelito Academy'].every(b => c.tags.includes(b)));
+  // Un aviso posterior (retirado) recalcula igual
+  const r2 = await send(order('MIX-1', 'picked_up', { statusAt: '2026-11-21T10:00:00-03:00', totalMinor: total, discountMinor: 830000, items, payment: { provider: 'mercadopago', paymentId: 'pay-MIX-1' }, customer: { name: 'Mix Pérez', email: 'mix@example.com' } }));
+  assert.strictEqual(r2.status, 200); assert.deepStrictEqual((await db.doc(`${T()}/orders/MIX-1`).get()).data().units, o.units);
+});
+test('unidad corregida a mano: los avisos siguientes de la web no la cambian', async () => {
+  await send(order('FIX-1', 'paid', { totalMinor: 2300000, items: [it('Café de especialidad', null, 2300000)], payment: { provider: 'mercadopago', paymentId: 'pay-FIX-1' } }));
+  assert.strictEqual((await db.doc(`${T()}/orders/FIX-1`).get()).data().brand, 'Cafelito Cakes');
+  await db.doc(`${T()}/orders/FIX-1`).update({ brand: 'Cafelito Coffee House', brands: ['Cafelito Coffee House'], units: [{ brand: 'Cafelito Coffee House', amountMinor: 2300000 }], unitManual: true });
+  const r = await send(order('FIX-1', 'picked_up', { statusAt: '2026-11-21T10:00:00-03:00', totalMinor: 2300000, items: [it('Café de especialidad', null, 2300000)], payment: { provider: 'mercadopago', paymentId: 'pay-FIX-1' } }));
+  assert.strictEqual(r.status, 200); assert.ok(!r.body.warnings.some(w => w.code === 'UNKNOWN_CATEGORY'));
+  const o = (await db.doc(`${T()}/orders/FIX-1`).get()).data(); assert.strictEqual(o.brand, 'Cafelito Coffee House'); assert.deepStrictEqual(o.units, [{ brand: 'Cafelito Coffee House', amountMinor: 2300000 }]); assert.strictEqual(o.status, 'picked_up');
 });

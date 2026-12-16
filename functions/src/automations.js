@@ -108,7 +108,9 @@ async function runAutomations(deps) {
     const T = deps.db.collection('tenants').doc(tid), cs = await T.collection('settings').doc('auto-' + KEY).get();
     if (!cs.exists) continue; const cfg = cleanCfg(cs.data()); if (!cfg.enabled) continue;
     if (hour < cfg.sendHour) { out.push({ tid, skipped: 'todavía no es la hora' }); continue; }
-    const orders = (await T.collection('orders').where('brand', '==', cfg.unit).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+    // Pedidos de la unidad: los de una sola unidad (brand) y los repartidos entre varias (brands)
+    const [q1, q2] = await Promise.all([T.collection('orders').where('brand', '==', cfg.unit).get(), T.collection('orders').where('brands', 'array-contains', cfg.unit).get()]);
+    const orders = [...new Map([...q1.docs, ...q2.docs].map(d => [d.id, { id: d.id, ...d.data() }])).values()];
     const counted = orders.filter(o => o.status === 'paid' || o.status === 'picked_up');
     for (const o of counted) {
       // Día del retiro: el REAL si se marcó retirado; si no, el agendado. Las compras con retiro agendado antes de activarla quedan afuera.

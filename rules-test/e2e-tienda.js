@@ -74,6 +74,12 @@ const fails = []; const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') +
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto(BASE + '#/app/crm/tienda'); await page.waitForSelector('#shm');
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'sin desborde en celular');
   await page.screenshot({ path: process.env.SHOT || '/tmp/tienda-390.png', fullPage: true });
+  // Pedido repartido entre unidades (items[].category): cada unidad cuenta solo su parte
+  const sp = await page.evaluate(() => { const o = { id: 'mix', orderId: 'MIX', status: 'paid', counted: true, totalMinor: 8000000, brand: 'Cafelito Cakes', brands: ['Cafelito Cakes', 'Cafelito Coffee House'],
+      units: [{ brand: 'Cafelito Cakes', amountMinor: 6000000 }, { brand: 'Cafelito Coffee House', amountMinor: 2000000 }], items: [{ name: 'Torta', quantity: 1, unitPriceMinor: 6000000, unit: 'Cafelito Cakes' }, { name: 'Café', quantity: 1, unitPriceMinor: 2000000, unit: 'Cafelito Coffee House' }] };
+    const viejo = { id: 'v', status: 'paid', totalMinor: 1000000, brand: 'Cafelito Cakes' };
+    return { ch: shStats([o, viejo], 'Cafelito Coffee House'), ck: shStats([o, viejo], 'Cafelito Cakes'), all: shStats([o, viejo]), has: shHas(o, 'Cafelito Coffee House') && !shHas(viejo, 'Cafelito Coffee House') }; });
+  ok(sp.ch.n === 1 && sp.ch.total === 2000000 && sp.ck.n === 2 && sp.ck.total === 7000000 && sp.all.total === 9000000 && sp.has, 'pedido repartido: Coffee House cuenta $ 20.000, Cakes $ 70.000 (con el pedido viejo) y la empresa $ 90.000');
   ok(!errs.length, 'sin errores de JavaScript' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(fails.length ? `\n${fails.length} FALLAS` : '\nTODO OK'); process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

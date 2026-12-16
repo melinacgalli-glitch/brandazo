@@ -53,7 +53,7 @@ La tienda de Cafelito Cakes (carrito + pago con Mercado Pago) le avisa a Brandaz
 | `status`, `statusAt` | Sí | Estado y momento del cambio (ISO 8601 con zona). |
 | `paidAt` | Si `status = paid` | Momento en que Mercado Pago aprobó el pago. |
 | `totalMinor` | Sí | Total cobrado en **centavos**, IVA incluido. |
-| `items[]` | Sí | `name`, `quantity`, `unitPriceMinor` (centavos); opcionales `sku`, `variant` (tamaño/porciones), `category`. |
+| `items[]` | Sí | `name`, `quantity`, `unitPriceMinor` (centavos); opcionales `sku`, `variant` (tamaño/porciones), `category`. `category` define la unidad de negocio (ver «Unidad según la categoría»). |
 | `customer` | Sí | `name` y al menos `phone` o `email`. |
 | `pickup` | No | `date` (AAAA-MM-DD), `timeSlot`, `place`. |
 | `payment` | No | `provider: "mercadopago"`, `paymentId`, `method`, `installments`. **Nunca** datos de tarjeta. |
@@ -101,3 +101,18 @@ Antes de publicarlo lo revisamos juntos: qué pasos ya registra la tienda y si c
 4. Manda `pedido-retirado.json` → `200 updated`.
 5. Manda uno con un campo mal → `422` con `details`.
 6. Con la clave de producción, el primer pedido real aparece en Brandazo en CRM → Tienda.
+
+
+## Unidad según la categoría (desde el 16/12/2026)
+Brandazo asigna cada producto a una unidad según `items[].category` (sin importar mayúsculas ni tildes):
+
+| `category` | Unidad |
+|---|---|
+| `Tortas` | Cafelito Cakes |
+| `Café en grano`, `Merch`, `Gift card` | Cafelito Coffee House |
+| `Academy` | Cafelito Academy |
+
+- Si un pedido tiene productos de más de una unidad, sigue siendo **un solo pedido** y el total cobrado se reparte por producto. El descuento (o cualquier diferencia con `totalMinor`) se reparte en proporción; las partes suman exactamente `totalMinor`. Cada unidad cuenta solo su parte en ventas y objetivos; la campaña que trajo el pedido cuenta el pedido completo.
+- La respuesta trae `order.units: [{unit, amountMinor}]`.
+- Producto sin `category` o con un valor que no está en la tabla: queda en Cafelito Cakes y la respuesta trae el aviso `UNKNOWN_CATEGORY` (el pedido se guarda igual, con 201/200).
+- Si en Brandazo se corrige a mano la unidad de un pedido, los avisos siguientes de la web (retirado, cancelado…) no la cambian.

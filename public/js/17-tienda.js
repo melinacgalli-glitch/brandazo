@@ -17,7 +17,7 @@ const shCloud=()=>!!(S.company&&S.company.cloud&&typeof fbDb!=='undefined'&&fbDb
 
 /* ¿Cómo vende cada unidad? explícito en la unidad, o «tienda» si ya le llegaron pedidos */
 function unitSells(name){ const b=S.brands.find(x=>x.name===name); if(b&&b.sells) return b.sells;
-  return SH.tid===(S.company&&S.company.tid)&&SH.orders.some(o=>o.brand===name)?'tienda':'crm'; }
+  return SH.tid===(S.company&&S.company.tid)&&SH.orders.some(o=>shHas(o,name))?'tienda':'crm'; }
 
 function shListen(){
   if(!shCloud()) return; const c=S.company;
@@ -41,7 +41,12 @@ function orderCampaign(o){ const u=o.utmCampaign||String(((o.attribution||{}).ut
   return M().campaigns.find(c=>(c.utm||'').toLowerCase()===u)||null; }
 const shItems=o=>(o.items||[]).map(i=>`${i.quantity>1?i.quantity+' × ':''}${i.name}${i.variant?' ('+i.variant+')':''}`).join(', ');
 const shPaidMs=o=>o.paidAt&&o.paidAt.toMillis?o.paidAt.toMillis():null;
-function shStats(list){ const c=list.filter(shCounted), total=c.reduce((a,o)=>a+(o.totalMinor||0),0);
+/* Un pedido puede repartirse entre varias unidades (units: [{brand, amountMinor}]); los viejos tienen una sola (brand) */
+const shUnits=o=>Array.isArray(o.units)&&o.units.length?o.units:[{brand:o.brand,amountMinor:o.totalMinor||0}];
+const shHas=(o,b)=>shUnits(o).some(u=>u.brand===b);
+const shPart=(o,b)=>b==null?(o.totalMinor||0):shUnits(o).filter(u=>u.brand===b).reduce((a,u)=>a+(u.amountMinor||0),0);
+/* Con unidad: cuenta solo la parte de esa unidad (un pedido repartido cuenta como pedido en cada una) */
+function shStats(list,brand){ const c=list.filter(o=>shCounted(o)&&(brand==null||shHas(o,brand))), total=c.reduce((a,o)=>a+shPart(o,brand),0);
   return {n:c.length,total,ticket:c.length?Math.round(total/c.length/100)*100:null}; }
 
 /* ---------- CRM → solapa «Tienda» ---------- */
@@ -70,10 +75,11 @@ function vTienda(){
 function shOrder(id){
   const o=SH.orders.find(x=>x.id===id); if(!o) return; const [sl,sc]=SH_ST[o.status]||[o.status,'']; const k=orderCampaign(o), a=o.attribution||{}, p=o.pickup||{}, pay=o.payment||{};
   const H={paid:'Pagado',picked_up:'Retirado',cancelled:'Cancelado',refunded:'Devuelto'};
-  drawerWide(`<div class="dr-head"><div style="flex:1;min-width:0"><b style="font-size:16px">Pedido N.º ${esc(o.orderId)}</b><div class="small muted">${esc(o.brand||'')} · <span class="badge ${sc}">${sl}</span></div></div><button class="icon-btn" data-close aria-label="Cerrar">${ic('x')}</button></div>
+  drawerWide(`<div class="dr-head"><div style="flex:1;min-width:0"><b style="font-size:16px">Pedido N.º ${esc(o.orderId)}</b><div class="small muted">${esc(shUnits(o).map(u=>u.brand).filter(Boolean).join(' + '))} · <span class="badge ${sc}">${sl}</span></div></div><button class="icon-btn" data-close aria-label="Cerrar">${ic('x')}</button></div>
    <div style="flex:1;overflow:auto;padding:20px;display:grid;gap:16px;align-content:start">
-    <section class="card"><h3 style="margin-bottom:12px">Productos</h3><div class="table-wrap"><table class="t"><tbody>${(o.items||[]).map(i=>`<tr><td>${i.quantity} × ${esc(i.name)}${i.variant?`<div class="small muted">${esc(i.variant)}</div>`:''}</td><td style="text-align:right" class="mono">${evMoney(i.quantity*i.unitPriceMinor)}</td></tr>`).join('')}
+    <section class="card"><h3 style="margin-bottom:12px">Productos</h3><div class="table-wrap"><table class="t"><tbody>${(o.items||[]).map(i=>`<tr><td>${i.quantity} × ${esc(i.name)}${i.variant||(shUnits(o).length>1&&i.unit)?`<div class="small muted">${esc([i.variant,shUnits(o).length>1?i.unit:''].filter(Boolean).join(' · '))}</div>`:''}</td><td style="text-align:right" class="mono">${evMoney(i.quantity*i.unitPriceMinor)}</td></tr>`).join('')}
      ${o.discountMinor?`<tr><td class="muted">Descuento</td><td style="text-align:right" class="mono">− ${evMoney(o.discountMinor)}</td></tr>`:''}<tr><td><b>Total cobrado</b></td><td style="text-align:right" class="mono"><b>${evMoney(o.totalMinor)}</b></td></tr></tbody></table></div>
+     ${shUnits(o).length>1?`<p class="small" style="margin-top:8px"><b>Repartido por producto:</b> ${shUnits(o).map(u=>`${esc(u.brand)} ${evMoney(u.amountMinor)}`).join(' · ')}${o.discountMinor?' (el descuento se reparte en proporción)':''}</p>`:''}
      ${(o.warnings||[]).includes('TOTAL_MISMATCH')?`<div class="alert alert-warn" style="margin-top:8px">${ic('alert')}<div>Los productos no suman el total informado por la web: revisarlo.</div></div>`:''}${o.notes?`<p class="small" style="margin-top:8px"><b>Aclaraciones:</b> ${esc(o.notes)}</p>`:''}</section>
     <section class="card"><h3 style="margin-bottom:12px">Cliente y retiro</h3><dl class="kv"><dt>Cliente</dt><dd>${o.contactId&&typeof evContacto==='function'?`<a href="#" data-shc="${esc(o.contactId)}">${esc(o.customerName||'Sin nombre')}</a>`:esc(o.customerName||'Sin nombre')}</dd><dt>Retiro</dt><dd>${p.date?evDate(p.date):'<span class="muted">Sin fecha</span>'}${p.timeSlot?' · '+esc(p.timeSlot):''}${p.place?' · '+esc(p.place):''}</dd>
      <dt>Pago</dt><dd>${o.paidAt?evWhen(o.paidAt):'<span class="muted">Sin datos</span>'}${pay.paymentId?` · Mercado Pago n.º ${esc(pay.paymentId)}`:''}</dd></dl></section>
@@ -136,7 +142,7 @@ function shOrder(id){
   fReal=function(f,st){ if((st.source||'')!=='shop-paid') return _fr(f,st);
     if(!ensureSH()) return null;
     const range=periodRange(fPeriod(f)), brand=fBrand(f), ids=new Set((f.campaigns||[]).map(l=>l.id));
-    return SH.orders.filter(o=>shCounted(o)&&o.brand===brand&&(!range||(shPaidMs(o)>=range[0].getTime()&&shPaidMs(o)<=range[1].getTime()))
+    return SH.orders.filter(o=>shCounted(o)&&shHas(o,brand)&&(!range||(shPaidMs(o)>=range[0].getTime()&&shPaidMs(o)<=range[1].getTime()))
       &&(!st.campOnly||(orderCampaign(o)&&ids.has(orderCampaign(o).id)))).length; };
 })();
 
@@ -147,7 +153,7 @@ const KR_SRC=[['','Lo cargo a mano',''],['shop-orders','Tienda · pedidos pagado
 function krAuto(k,o){
   const src=k.src||''; if(!src) return null; const range=periodRange(o.period), inR=ms=>ms!=null&&(!range||(ms>=range[0].getTime()&&ms<=range[1].getTime()));
   if(src.startsWith('shop-')){ if(!ensureSH()) return null;
-    const st=shStats(SH.orders.filter(x=>x.brand===o.brand&&inR(shPaidMs(x))));
+    const st=shStats(SH.orders.filter(x=>shHas(x,o.brand)&&inR(shPaidMs(x))),o.brand);
     return src==='shop-orders'?st.n:src==='shop-revenue'?Math.round(st.total/100):st.ticket==null?0:Math.round(st.ticket/100); }
   if(!(shCloud()&&typeof EV==='object'&&typeof evListen==='function')) return null; evListen(); if(!EV.loaded) return null;
   const ms=t=>t&&t.toMillis?t.toMillis():null, ops=EV.ops.filter(x=>x.brand===o.brand);

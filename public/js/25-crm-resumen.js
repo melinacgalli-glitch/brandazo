@@ -107,7 +107,7 @@ function bResumen(){ const p=$('#vrp'), u=$('#vru'); if(p) p.onchange=()=>{ VR.p
 })();
 function cfgCatalogo(){ const m=catalog(), cloud=!!(S.company&&S.company.cloud);
   if(cloud){ shListen(); evListen(); }
-  const sold=new Map(); (typeof SH!=='undefined'?SH.orders:[]).filter(o=>o.status==='paid'||o.status==='picked_up').forEach(o=>(o.items||[]).forEach(it=>{ const k=o.brand+'|'+it.name; const p=sold.get(k)||{u:o.brand,name:it.name,n:0,price:it.unitPriceMinor}; p.n+=it.quantity||1; sold.set(k,p); }));
+  const sold=new Map(); (typeof SH!=='undefined'?SH.orders:[]).filter(o=>o.status==='paid'||o.status==='picked_up').forEach(o=>(o.items||[]).forEach(it=>{ const ub=it.unit||o.brand, k=ub+'|'+it.name; const p=sold.get(k)||{u:ub,name:it.name,n:0,price:it.unitPriceMinor}; p.n+=it.quantity||1; sold.set(k,p); }));
   const evTypes=new Map(); (typeof EV!=='undefined'?EV.ops:[]).forEach(o=>{ const t=(o.event||{}).type; if(!t) return; const k=o.brand+'|'+t; evTypes.set(k,{u:o.brand,name:t,n:((evTypes.get(k)||{}).n||0)+1}); });
   const units=[...new Set([...S.brands.map(b=>b.name),...m.plans.map(p=>p.brand),...m.courses.map(c=>c.brand)].filter(Boolean))];
   const row=(a,b,c,act='')=>`<div class="settings-row"><div style="flex:1;min-width:0"><b>${a}</b>${b?`<div class="small muted">${b}</div>`:''}</div><div class="num" style="white-space:nowrap">${c}</div>${act}</div>`;

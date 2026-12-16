@@ -30,8 +30,10 @@ function vnOps(){
     out.push({id:'q-'+o.id,kind:'cot',contactId:o.contactId,cli:evName(o),unit:o.brand||'',prod:`Evento · ${ev.type||'sin tipo'}${ev.guests?` (${ev.guests} pers.)`:''}${ev.date?` · ${evDate(ev.date)}`:''}`,
       st,sub,amt:amt||0,paid,recur:false,date:vnMs(o.createdAt),src:(o.source||{}).channel||'',camp:(o.attribution||{}).utmCampaign||'',late:late||(st==='g'&&!w.depositPaid&&ev.date&&ev.date<=today),next,act,open:()=>evFicha(o.id)}); });
   SH.orders.forEach(o=>{ const st=o.status==='paid'||o.status==='picked_up'?'g':'p', [sl]=SH_ST[o.status]||[o.status], pk=(o.pickup||{}).date;
-    out.push({id:'o-'+o.id,kind:'ped',contactId:o.contactId,cli:o.customerName||'',unit:o.brand||'',prod:shItems(o),st,sub:sl+(o.status==='paid'&&pk?` (${evDate(pk)})`:''),amt:o.totalMinor||0,paid:st==='g'?(o.totalMinor||0):0,recur:false,
-      date:shPaidMs(o)||vnMs(o.createdAt),src:((o.source||{}).manual?'Carga manual · ':'')+'Tienda',camp:o.utmCampaign||'',late:o.status==='paid'&&pk&&pk<today,next:o.status==='paid'?'Marcar como retirado':'',act:o.status==='paid'?['Retirado',()=>shSetStatus(o,'picked_up')]:null,open:()=>shOrder(o.id)}); });
+    // Pedido repartido entre unidades: una fila por unidad con su parte (así los filtros y los totales por unidad dan bien)
+    const us=shUnits(o), many=us.length>1; us.forEach((u,ui)=>{ const its=many?(o.items||[]).filter(i=>(i.unit||us[0].brand)===u.brand):o.items, pr=shItems({items:its})+(many?` · parte de un pedido de ${evMoney(o.totalMinor||0)}`:'');
+    out.push({id:'o-'+o.id+(many?'-'+ui:''),kind:'ped',contactId:o.contactId,cli:o.customerName||'',unit:u.brand||'',prod:pr,st,sub:sl+(o.status==='paid'&&pk?` (${evDate(pk)})`:''),amt:u.amountMinor||0,paid:st==='g'?(u.amountMinor||0):0,recur:false,
+      date:shPaidMs(o)||vnMs(o.createdAt),src:((o.source||{}).manual?'Carga manual · ':'')+'Tienda',camp:o.utmCampaign||'',late:o.status==='paid'&&pk&&pk<today,next:o.status==='paid'?'Marcar como retirado':'',act:o.status==='paid'?['Retirado',()=>shSetStatus(o,'picked_up')]:null,open:()=>shOrder(o.id)}); }); });
   SB.items.forEach(s=>{ const st=s.status==='cancelled'?'p':'g', [sl]=SUB_ST[s.status]||[s.status];
     out.push({id:'s-'+s.id,kind:'sus',contactId:s.contactId,cli:s.customerName||'',unit:s.brand||'',prod:`Suscripción · ${s.planName}`,st,sub:sl,amt:s.priceMinor||0,paid:0,recur:s.status==='active',
       date:Date.parse((s.startDate||'')+'T12:00:00')||vnMs(s.createdAt),src:'Suscripción',camp:s.utmCampaign||'',late:false,next:'',act:null,open:()=>evContacto(s.contactId)}); });

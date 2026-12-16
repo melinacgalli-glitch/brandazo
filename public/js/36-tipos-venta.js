@@ -36,7 +36,7 @@ const stSaved=()=>Array.isArray(M().saleTypes)?M().saleTypes:null;
 /* Sugerencia con lo que la empresa ya tiene: catálogo, cómo vende cada unidad y ventas cargadas */
 function stSuggest(){ const m=M(), seen=new Map(), add=(form,unit)=>{ const k=form+'|'+(unit||''); if(!seen.has(k)) seen.set(k,{form,unit:unit||''}); };
   if(typeof EV!=='undefined') (EV.ops||[]).forEach(o=>add('cot',o.brand));
-  if(typeof SH!=='undefined') (SH.orders||[]).forEach(o=>add('ped',o.brand));
+  if(typeof SH!=='undefined') (SH.orders||[]).forEach(o=>(typeof shUnits==='function'?shUnits(o):[{brand:o.brand}]).forEach(u=>add('ped',u.brand)));
   if(typeof SB!=='undefined') (SB.items||[]).forEach(o=>add('sus',o.brand));
   if(typeof EN!=='undefined') (EN.items||[]).forEach(o=>add('ins',o.brand));
   if(typeof SVC!=='undefined') (SVC.items||[]).forEach(o=>add('srv',o.brand));

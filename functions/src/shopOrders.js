@@ -1,5 +1,7 @@
 'use strict';
-/* Pedidos de la tienda online de Cafelito Cakes (contrato docs/integraciones/cafelito-tienda).
+/* Pedidos de la tienda online de cafelito.com.ar (contrato docs/integraciones/cafelito-tienda).
+   Unidad por producto según items[].category (Tortas → Cakes; Café en grano, Merch, Gift card → Coffee House; Academy → Academy);
+   un pedido con productos de varias unidades guarda units [{brand, amountMinor}] y cada unidad cuenta solo su parte.
    La web avisa cada cambio de estado de un pedido (pagado, retirado, cancelado, devuelto).
    - El pedido se guarda una sola vez (tenants/{t}/orders/{orderId}); los avisos siguientes lo actualizan.
    - El cliente queda como contacto del CRM, sin duplicarse (por teléfono o, si no hay, por email).
@@ -23,6 +25,21 @@ const IDEM_DAYS = 30;
 const TZ = 'America/Argentina/Cordoba';
 const COUNTED = new Set(['paid', 'picked_up']);
 const STATUS_ES = { paid: 'Pagado', picked_up: 'Retirado', cancelled: 'Cancelado', refunded: 'Devuelto' };
+
+// Unidad según la categoría del producto (items[].category). Se puede cambiar por empresa en settings/cafelito-tienda.categoryUnits.
+const CATEGORY_UNITS = { 'tortas': 'Cafelito Cakes', 'cafe en grano': 'Cafelito Coffee House', 'merch': 'Cafelito Coffee House', 'gift card': 'Cafelito Coffee House', 'academy': 'Cafelito Academy' };
+const catKey = c => String(c || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+/** Reparte el total cobrado entre las unidades, por producto. El descuento (o cualquier diferencia) se reparte en proporción;
+    las partes suman exactamente totalMinor (en centavos). Devuelve [{brand, amountMinor, items:[índices]}] de mayor a menor. */
+function splitUnits(items, totalMinor, unitOf) {
+  const g = new Map(); let sum = 0;
+  items.forEach((it, i) => { const b = unitOf(it), sub = it.quantity * it.unitPriceMinor; sum += sub; const x = g.get(b) || { brand: b, sub: 0, items: [] }; x.sub += sub; x.items.push(i); g.set(b, x); });
+  const list = [...g.values()].sort((a, b) => b.sub - a.sub || a.items[0] - b.items[0]);
+  if (list.length === 1 || !sum) return list.map((x, i) => ({ brand: x.brand, amountMinor: i === 0 ? totalMinor : 0, items: x.items }));
+  let used = 0; const out = list.map(x => { const a = Math.floor(totalMinor * x.sub / sum); used += a; return { brand: x.brand, amountMinor: a, items: x.items }; });
+  out[0].amountMinor += totalMinor - used; // el resto del redondeo va a la parte más grande
+  return out.sort((a, b) => b.amountMinor - a.amountMinor);
+}
 
 const rid = (prefix, n = 12) => { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let s = ''; for (const x of randomBytes(n)) s += a[x % a.length]; return prefix + s; };
 const monthInTZ = d => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit' }).format(d).slice(0, 7);
@@ -90,8 +107,18 @@ async function handleShopOrder(req, deps) {
       if (!orderSnap.exists && manual) { const m = manual.docs.find(d => d.id !== body.orderId && (d.data().source || {}).manual); if (m) { orderRef = m.ref; orderSnap = m; } }
       if (idem.exists) { const d = idem.data(); return d.bodyHash !== bodyHash ? { conflict: true } : { replay: d.response }; }
       const settings = settingsSnap.exists ? settingsSnap.data() : {};
-      const brand = settings.brand || 'Cafelito Cakes';
+      const fallback = settings.brand || 'Cafelito Cakes';
       const prev = orderSnap.exists ? orderSnap.data() : null;
+      // Unidad por producto según la categoría. Si alguien la corrigió a mano (unitManual), se respeta esa corrección.
+      const catMap = { ...CATEGORY_UNITS, ...Object.fromEntries(Object.entries(settings.categoryUnits || {}).map(([k, v]) => [catKey(k), v])) };
+      const unknown = new Set();
+      const unitOf = it => { const k = catKey(it.category); if (k && catMap[k]) return catMap[k]; unknown.add(it.category ? String(it.category) : ''); return fallback; };
+      let units = splitUnits(body.items, body.totalMinor, unitOf);
+      if (prev && prev.unitManual && prev.brand) units = [{ brand: prev.brand, amountMinor: body.totalMinor, items: body.items.map((_, i) => i) }];
+      else if (unknown.size) { const noCat = unknown.has(''), other = [...unknown].filter(Boolean);
+        warnings.push({ code: 'UNKNOWN_CATEGORY', field: 'items[].category', message: `${noCat ? 'Hay productos sin categoría' : ''}${noCat && other.length ? ' y c' : other.length ? 'C' : ''}${other.length ? `ategorías que Brandazo no reconoce (${other.join(', ')})` : ''}: quedaron en ${fallback}. Valores válidos: Tortas, Café en grano, Merch, Gift card, Academy.` }); }
+      const brand = units[0].brand, brands = units.map(u => u.brand);
+      const itemsOut = body.items.map((it, i) => ({ ...it, unit: (units.find(u => u.items.includes(i)) || units[0]).brand }));
 
       // Contacto: el del pedido si ya existe; si no, por teléfono; si no, por email; si no, uno nuevo
       let contactId = prev && prev.contactId, match = 'existing';
@@ -119,15 +146,15 @@ async function handleShopOrder(req, deps) {
         else if (COUNTED.has(body.status) && cp.status !== 'used') tx.update(couponRef, { status: 'used', usedAt: at, usedDate: paidDay, usedWhere: 'web', usedBy: `integración:${keyId}`, orderUsed: orderRef.id, saleAmountMinor: body.totalMinor });
         couponInfo = { code: couponCode, discountMinor: body.coupon.discountMinor || null, valid: !st, warning: st || null };
       }
-      const response = { status: prev ? (stale ? 'stale' : 'updated') : 'created', orderId: body.orderId, receivedAt: now.toISOString(), order: { status, counted }, contact: { id: contactRef.id, match }, warnings };
+      const response = { status: prev ? (stale ? 'stale' : 'updated') : 'created', orderId: body.orderId, receivedAt: now.toISOString(), order: { status, counted, units: units.map(u => ({ unit: u.brand, amountMinor: u.amountMinor })) }, contact: { id: contactRef.id, match }, warnings };
 
       tx.set(orderRef, {
-        orderId: body.orderId, brand, status, counted, ...(prev && prev.source && prev.source.manual ? { manualMergedAt: at } : {}),
+        orderId: body.orderId, brand, brands, units: units.map(u => ({ brand: u.brand, amountMinor: u.amountMinor })), status, counted, ...(prev && prev.source && prev.source.manual ? { manualMergedAt: at } : {}),
         statusAt: stale ? prev.statusAt : deps.Timestamp.fromDate(statusAt),
         createdAt: body.createdAt ? deps.Timestamp.fromDate(new Date(body.createdAt)) : (prev && prev.createdAt ? prev.createdAt : at),
         paidAt: paid ? deps.Timestamp.fromDate(paid) : null, paidMonth: paid ? monthInTZ(paid) : null,
         totalMinor: body.totalMinor, discountMinor: body.discountMinor || 0, currency: 'ARS',
-        items: body.items, pickup: body.pickup || (prev && prev.pickup) || null,
+        items: itemsOut, pickup: body.pickup || (prev && prev.pickup) || null,
         contactId: contactRef.id, customerName: body.customer.name,
         payment: body.payment || (prev && prev.payment) || null,
         attribution, utmCampaign: attribution && attribution.utmCampaign ? String(attribution.utmCampaign).trim().toLowerCase() : null,
@@ -146,13 +173,13 @@ async function handleShopOrder(req, deps) {
           orderCount: deps.FieldValue.increment(delta), orderSpentMinor: deps.FieldValue.increment(spentDelta),
           ...(mail && !contact.email ? { email: body.customer.email } : {}),
           ...(phone && !contact.phoneE164 && !contact.phoneRaw ? { phoneRaw: body.customer.phone, phoneE164: phone.e164, phoneDisplay: phone.display, phoneNormalized: phone.normalized } : {}),
-          ...(Array.isArray(contact.tags) && !contact.tags.includes(brand) ? { tags: [...contact.tags, brand] } : {}),
+          ...(Array.isArray(contact.tags) && brands.some(b => !contact.tags.includes(b)) ? { tags: [...contact.tags, ...brands.filter(b => !contact.tags.includes(b))] } : {}),
           ...(body.consent ? { marketingConsent: { granted: !!body.consent.marketing, text: body.consent.text || null, capturedAt: body.consent.capturedAt || null, orderId: body.orderId } } : {})
         });
       } else {
         tx.set(contactRef, {
           name: body.customer.name, phoneRaw: body.customer.phone || null, phoneE164: phone ? phone.e164 : null, phoneDisplay: phone ? phone.display : null, phoneNormalized: phone ? phone.normalized : false,
-          email: body.customer.email || null, brand, type: 'Cliente', tags: [brand],
+          email: body.customer.email || null, brand, type: 'Cliente', tags: brands,
           firstSource: { channel: 'Web · Tienda Cafelito Cakes', site: (body.source && body.source.site) || 'cafelito.com.ar', pageUrl: (body.source && body.source.pageUrl) || null, utmSource: attribution && attribution.utmSource || null, utmCampaign: attribution && attribution.utmCampaign || null, attribution, at },
           marketingConsent: body.consent ? { granted: !!body.consent.marketing, text: body.consent.text || null, capturedAt: body.consent.capturedAt || null, orderId: body.orderId } : null,
           orderCount: Math.max(0, delta), orderSpentMinor: Math.max(0, spentDelta), lastOrderAt: at, quoteCount: 0, createdAt: at, updatedAt: at
@@ -162,7 +189,7 @@ async function handleShopOrder(req, deps) {
       if (mailRef && !(byMail && byMail.exists)) tx.set(mailRef, { contactId: contactRef.id, createdAt: at });
 
       if (!stale && body.status === 'paid' && !(prev && prev.counted))
-        tx.set(tenantRef.collection('notifications').doc(), { title: `Nuevo pedido pagado · ${brand}`, body: `${body.customer.name} · ${body.items.length} producto${body.items.length > 1 ? 's' : ''}${body.pickup && body.pickup.date ? ' · retira el ' + body.pickup.date : ''}`, orderId: body.orderId, to: settings.defaultOwner || null, unread: true, createdAt: at });
+        tx.set(tenantRef.collection('notifications').doc(), { title: `Nuevo pedido pagado · ${brands.join(' + ')}`, body: `${body.customer.name} · ${body.items.length} producto${body.items.length > 1 ? 's' : ''}${body.pickup && body.pickup.date ? ' · retira el ' + body.pickup.date : ''}`, orderId: body.orderId, to: settings.defaultOwner || null, unread: true, createdAt: at });
       tx.set(tenantRef.collection('audit').doc(), { at, by: `integración:${keyId}`, action: stale ? 'pedido-aviso-viejo' : prev ? `pedido-${STATUS_ES[body.status].toLowerCase()}` : 'pedido-recibido', orderId: body.orderId, contactId: contactRef.id });
       tx.set(idemRef, { bodyHash, response, createdAt: at, expireAt: deps.Timestamp.fromMillis(now.getTime() + IDEM_DAYS * 864e5) });
       return { ok: response };
@@ -180,4 +207,4 @@ async function handleShopOrder(req, deps) {
   }
 }
 
-module.exports = { handleShopOrder, monthInTZ };
+module.exports = { handleShopOrder, monthInTZ, splitUnits, CATEGORY_UNITS };
