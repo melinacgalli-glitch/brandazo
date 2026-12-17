@@ -56,11 +56,33 @@ test('el mismo cliente con otro pedido (por teléfono o por email) no se duplica
   assert.strictEqual(a.body.contact.id, first); assert.strictEqual(b.body.contact.id, first); assert.strictEqual(b.body.contact.match, 'existing');
   assert.strictEqual((await db.doc(`${T()}/contacts/${first}`).get()).data().orderCount, 2);
 });
-test('valida: pagado sin paidAt, total que no coincide avisa, campos de más rechaza', async () => {
-  const sinPago = order('P-2001', 'paid'); delete sinPago.paidAt; assert.strictEqual((await send(sinPago)).status, 422);
+test('valida: lo esencial mal se rechaza; total que no coincide avisa', async () => {
   const r = await send(order('P-2002', 'paid', { totalMinor: 4000000 })); assert.strictEqual(r.status, 201); assert.ok(r.body.warnings.some(w => w.code === 'TOTAL_MISMATCH'));
-  assert.strictEqual((await send(order('P-2003', 'paid', { tarjeta: '4111' }))).status, 422, 'no acepta datos de más (ni de tarjetas)');
-  const sinContacto = order('P-2004', 'paid', { customer: { name: 'Sin datos' } }); assert.strictEqual((await send(sinContacto)).status, 422);
+  const sinNombre = order('P-2005', 'paid'); delete sinNombre.customer.name; assert.strictEqual((await send(sinNombre)).status, 422);
+  assert.strictEqual((await send(order('P-2006', 'paid', { totalMinor: -1 }))).status, 422);
+  assert.strictEqual((await send(order('P-2007', 'paid', { items: [] }))).status, 422);
+  assert.strictEqual((await send(order('P-2008', 'paid', { items: [{ name: 'Torta', quantity: 0, unitPriceMinor: 100 }] }))).status, 422);
+});
+test('una venta cobrada no se pierde por un dato secundario mal cargado', async () => {
+  // Email con error de tipeo: el pedido entra, el email queda guardado aparte para corregirlo
+  const r = await send(order('P-2010', 'paid', { customer: { name: 'Ana Pérez', email: 'ana@gmail' } }));
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body)); assert.ok(r.body.warnings.some(w => w.code === 'DATA_REPAIRED'));
+  const o = (await db.doc(`${T()}/orders/P-2010`).get()).data();
+  assert.strictEqual(o.counted, true); assert.deepStrictEqual(o.repairedFields, ['customer.email']); assert.strictEqual(o.customerEmailRaw, 'ana@gmail'); assert.ok(o.warnings.includes('DATA_REPAIRED'));
+  const c = (await db.doc(`${T()}/contacts/${o.contactId}`).get()).data();
+  assert.strictEqual(c.email, null); assert.strictEqual(c.emailInvalid, 'ana@gmail'); assert.strictEqual(c.orderSpentMinor, 4500000);
+  const n = await db.collection(`${T()}/notifications`).where('orderId', '==', 'P-2010').get(); assert.match(n.docs[0].data().body, /revisar datos/);
+  // Reenviar el mismo aviso no duplica
+  const again = await send(order('P-2010', 'paid', { customer: { name: 'Ana Pérez', email: 'ana@gmail' } })); assert.strictEqual(again.status, 200); assert.strictEqual(again.body.status, 'duplicate');
+  // Datos de más (ni de tarjetas) no se guardan nunca; dirección de llegada rara se ignora; pagado sin paidAt usa la fecha del aviso
+  const x = order('P-2011', 'paid', { tarjeta: '4111', attribution: { utmCampaign: 'navidad', landingPage: 'https://cafelito.com.ar/a b' } }); delete x.paidAt; x.items[0].color = 'rojo';
+  const rx = await send(x); assert.strictEqual(rx.status, 201, JSON.stringify(rx.body));
+  const ox = (await db.doc(`${T()}/orders/P-2011`).get()).data();
+  assert.ok(!('tarjeta' in ox)); assert.ok(!('color' in ox.items[0])); assert.strictEqual(ox.attribution.landingPage, undefined); assert.strictEqual(ox.utmCampaign, 'navidad'); assert.strictEqual(ox.paidMonth, '2026-11');
+  assert.ok(rx.body.warnings.some(w => w.code === 'PAID_AT_ASSUMED'));
+  assert.ok(!JSON.stringify(ox).includes('4111'));
+  // Sin teléfono ni email (solo el nombre): entra igual
+  assert.strictEqual((await send(order('P-2004', 'paid', { customer: { name: 'Sin datos' } }))).status, 201);
 });
 test('firma inválida e Idempotency-Key distinto del eventId se rechazan', async () => {
   assert.strictEqual((await send(order('P-3001', 'paid'), { secret: 'otro' })).status, 401);

@@ -1,6 +1,6 @@
 # Decisiones
 
-_Última actualización: 2026-12-11_
+_Última actualización: 2026-12-17_
 
 | Fecha | Decisión | Motivo |
 |---|---|---|
@@ -314,3 +314,4 @@ Melina: cargar el anuncio era redundante cuando la campaña pauta un posteo que 
 - **Piezas solo para pauta** (anuncios que no se publican en el perfil): «Crear pieza solo para pauta», con vista previa y link con seguimiento. El formulario ya no ofrece «usar un posteo existente».
 - **Sin duplicar:** un anuncio viejo que usaba un posteo (`c.ads` con `contentId`) se ve una sola vez, en la fila del posteo, con un link para abrirlo. No se borró ni se migró ningún dato.
 - El seguimiento sigue siendo de la campaña y aclara que sirve también para posteos existentes. «Exportar» separa posteos de Contenidos y piezas solo para pauta.
+| 2026-12-17 | Pedidos de la tienda: una venta cobrada **no se rechaza** por un dato secundario mal cargado (email con error de tipeo, dirección de llegada rara, campo que el contrato no conoce, falta `paidAt`). Brandazo saca ese dato, guarda el pedido con el aviso `DATA_REPAIRED` (o `PAID_AT_ASSUMED`), deja el email recibido en `customerEmailRaw` del pedido y `emailInvalid` del contacto, y la notificación dice «revisar datos del cliente». Los campos de más se descartan sin guardarse (nunca datos de tarjeta). Solo se rechaza (422) si falta o está mal lo esencial: número de pedido, aviso, estado, fecha, total, productos o nombre. | Un pedido de torta de la web no entró: con el contrato estricto, un email mal escrito hacía rechazar la venta entera y el repaso diario de la web recibía siempre el mismo rechazo. Melina: «este error no debería pasar». |

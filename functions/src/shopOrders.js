@@ -17,7 +17,46 @@ const { ApiError, errorBody, ajvDetails } = require('./eventQuotes');
 
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 addFormats(ajv);
-const validate = ajv.compile(require('../contract/shop-order.request.json'));
+const contract = require('../contract/shop-order.request.json');
+const validate = ajv.compile(contract);
+// Versión tolerante: igual al contrato pero sin exigir teléfono o email (un email mal escrito no puede dejar afuera una venta cobrada).
+const lenientSchema = JSON.parse(JSON.stringify(contract));
+delete lenientSchema.properties.customer.anyOf;
+lenientSchema.$id = contract.$id.replace(/\.json$/, '.lenient.json');
+const validateLenient = ajv.compile(lenientSchema);
+
+/* Una venta cobrada no se rechaza por un dato secundario mal cargado (email con un error de tipeo, una dirección de llegada rara,
+   un campo nuevo que el contrato todavía no conoce). Se saca ese dato, el pedido se guarda y queda el aviso DATA_REPAIRED para revisarlo.
+   Solo se rechaza si falta o está mal lo esencial: número de pedido, aviso, estado, fecha, total, productos o nombre del cliente. */
+const ESSENTIAL = /^\/(schemaVersion|eventId|orderId|status|statusAt|totalMinor|items(\/\d+(\/(name|quantity|unitPriceMinor))?)?|customer(\/name)?)?$/;
+function repairBody(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
+  const fixed = JSON.parse(JSON.stringify(body)), removed = [];
+  let badEmail = null, badPhone = null;
+  const del = path => {
+    const parts = path.split('/').slice(1); let o = fixed;
+    for (const p of parts.slice(0, -1)) { if (o == null || typeof o !== 'object') return false; o = o[p]; }
+    const last = parts[parts.length - 1];
+    if (o == null || typeof o !== 'object' || !(last in o)) return false;
+    if (path === '/customer/email' && typeof o[last] === 'string') badEmail = o[last].slice(0, 200);
+    if (path === '/customer/phone' && typeof o[last] === 'string') badPhone = o[last].slice(0, 60);
+    delete o[last]; removed.push(path.slice(1).replace(/\//g, '.')); return true;
+  };
+  for (let round = 0; round < 20; round++) {
+    if (validateLenient(fixed)) return { body: fixed, removed, badEmail, badPhone };
+    let changed = false;
+    for (const e of validateLenient.errors) {
+      let path = e.instancePath || '';
+      if (e.keyword === 'additionalProperties') path += '/' + e.params.additionalProperty; // campo que el contrato no conoce: se ignora
+      else if (e.keyword === 'required') { if (ESSENTIAL.test(path + '/' + e.params.missingProperty)) return null; } // a un bloque opcional le falta algo: se saca el bloque
+      else if (ESSENTIAL.test(path)) return null;
+      if (!path || ESSENTIAL.test(path)) return null;
+      if (del(path)) changed = true;
+    }
+    if (!changed) return null;
+  }
+  return null;
+}
 
 const MAX_BYTES = 64 * 1024;
 const RATE_PER_MIN = 120;
@@ -76,13 +115,20 @@ async function handleShopOrder(req, deps) {
     let body; try { body = JSON.parse(raw.toString('utf8')); } catch { throw new ApiError(400, 'INVALID_JSON', 'El cuerpo no es JSON válido.'); }
     const idemKey = req.get('idempotency-key');
     if (!idemKey) throw new ApiError(400, 'MISSING_IDEMPOTENCY_KEY', 'Falta el encabezado Idempotency-Key.');
-    if (!validate(body)) throw new ApiError(422, 'VALIDATION_FAILED', 'La solicitud tiene campos inválidos.', { details: ajvDetails(validate.errors) });
+    const warnings = [];
+    let repair = null;
+    if (!validate(body)) {
+      const strictErrors = validate.errors;
+      repair = repairBody(body);
+      if (!repair) throw new ApiError(422, 'VALIDATION_FAILED', 'La solicitud tiene campos inválidos.', { details: ajvDetails(strictErrors) });
+      body = repair.body;
+      warnings.push({ code: 'DATA_REPAIRED', field: repair.removed.join(', ') || 'customer', message: `El pedido se guardó, pero estos datos venían mal y no se usaron: ${repair.removed.join(', ') || 'contacto'}.${repair.badEmail ? ` Email recibido: «${repair.badEmail}».` : ''} Revisalos en el pedido.`, details: ajvDetails(strictErrors) });
+    }
     orderId = body.orderId;
     if (idemKey !== body.eventId) throw new ApiError(400, 'IDEMPOTENCY_KEY_MISMATCH', 'El encabezado Idempotency-Key tiene que ser igual al eventId del cuerpo.');
-    if (body.status === 'paid' && !body.paidAt) throw new ApiError(422, 'VALIDATION_FAILED', 'Falta paidAt.', { details: [{ field: 'paidAt', issue: 'es obligatorio cuando status = paid' }] });
+    if (body.status === 'paid' && !body.paidAt) { body.paidAt = body.statusAt; warnings.push({ code: 'PAID_AT_ASSUMED', field: 'paidAt', message: 'Faltaba la fecha de pago: se usó la del aviso (statusAt).' }); }
     const lineSum = body.items.reduce((a, i) => a + i.quantity * i.unitPriceMinor, 0);
 
-    const warnings = [];
     if (lineSum - (body.discountMinor || 0) !== body.totalMinor) warnings.push({ code: 'TOTAL_MISMATCH', field: 'totalMinor', message: `Los productos suman ${lineSum - (body.discountMinor || 0)} y el total informado es ${body.totalMinor} (centavos).` });
     const phone = body.customer.phone ? normalizePhoneAR(body.customer.phone) : null;
     if (phone && !phone.normalized) warnings.push({ code: 'PHONE_NOT_NORMALIZED', field: 'customer.phone', message: 'No se pudo llevar el teléfono a formato internacional: revisarlo a mano.' });
@@ -161,6 +207,7 @@ async function handleShopOrder(req, deps) {
         source: body.source || (prev && prev.source) || null, notes: body.notes || (prev && prev.notes) || '',
         coupon: couponInfo,
         warnings: warnings.map(w => w.code),
+        ...(repair ? { repairedFields: repair.removed, ...(repair.badEmail ? { customerEmailRaw: repair.badEmail } : {}), ...(repair.badPhone ? { customerPhoneRaw: repair.badPhone } : {}) } : {}),
         history: [...((prev && prev.history) || []), historyItem].slice(-30),
         firstReceivedAt: (prev && prev.firstReceivedAt) || at, updatedAt: at
       });
@@ -172,6 +219,7 @@ async function handleShopOrder(req, deps) {
           updatedAt: at, lastOrderAt: at,
           orderCount: deps.FieldValue.increment(delta), orderSpentMinor: deps.FieldValue.increment(spentDelta),
           ...(mail && !contact.email ? { email: body.customer.email } : {}),
+          ...(repair && repair.badEmail && !contact.email && !contact.emailInvalid ? { emailInvalid: repair.badEmail } : {}),
           ...(phone && !contact.phoneE164 && !contact.phoneRaw ? { phoneRaw: body.customer.phone, phoneE164: phone.e164, phoneDisplay: phone.display, phoneNormalized: phone.normalized } : {}),
           ...(Array.isArray(contact.tags) && brands.some(b => !contact.tags.includes(b)) ? { tags: [...contact.tags, ...brands.filter(b => !contact.tags.includes(b))] } : {}),
           ...(body.consent ? { marketingConsent: { granted: !!body.consent.marketing, text: body.consent.text || null, capturedAt: body.consent.capturedAt || null, orderId: body.orderId } } : {})
@@ -180,6 +228,7 @@ async function handleShopOrder(req, deps) {
         tx.set(contactRef, {
           name: body.customer.name, phoneRaw: body.customer.phone || null, phoneE164: phone ? phone.e164 : null, phoneDisplay: phone ? phone.display : null, phoneNormalized: phone ? phone.normalized : false,
           email: body.customer.email || null, brand, type: 'Cliente', tags: brands,
+          ...(repair && repair.badEmail ? { emailInvalid: repair.badEmail } : {}), ...(repair && repair.badPhone ? { phoneInvalid: repair.badPhone } : {}),
           firstSource: { channel: 'Web · Tienda Cafelito Cakes', site: (body.source && body.source.site) || 'cafelito.com.ar', pageUrl: (body.source && body.source.pageUrl) || null, utmSource: attribution && attribution.utmSource || null, utmCampaign: attribution && attribution.utmCampaign || null, attribution, at },
           marketingConsent: body.consent ? { granted: !!body.consent.marketing, text: body.consent.text || null, capturedAt: body.consent.capturedAt || null, orderId: body.orderId } : null,
           orderCount: Math.max(0, delta), orderSpentMinor: Math.max(0, spentDelta), lastOrderAt: at, quoteCount: 0, createdAt: at, updatedAt: at
@@ -189,7 +238,7 @@ async function handleShopOrder(req, deps) {
       if (mailRef && !(byMail && byMail.exists)) tx.set(mailRef, { contactId: contactRef.id, createdAt: at });
 
       if (!stale && body.status === 'paid' && !(prev && prev.counted))
-        tx.set(tenantRef.collection('notifications').doc(), { title: `Nuevo pedido pagado · ${brands.join(' + ')}`, body: `${body.customer.name} · ${body.items.length} producto${body.items.length > 1 ? 's' : ''}${body.pickup && body.pickup.date ? ' · retira el ' + body.pickup.date : ''}`, orderId: body.orderId, to: settings.defaultOwner || null, unread: true, createdAt: at });
+        tx.set(tenantRef.collection('notifications').doc(), { title: `Nuevo pedido pagado · ${brands.join(' + ')}`, body: `${body.customer.name} · ${body.items.length} producto${body.items.length > 1 ? 's' : ''}${body.pickup && body.pickup.date ? ' · retira el ' + body.pickup.date : ''}${repair ? ' · revisar datos del cliente' : ''}`, orderId: body.orderId, to: settings.defaultOwner || null, unread: true, createdAt: at });
       tx.set(tenantRef.collection('audit').doc(), { at, by: `integración:${keyId}`, action: stale ? 'pedido-aviso-viejo' : prev ? `pedido-${STATUS_ES[body.status].toLowerCase()}` : 'pedido-recibido', orderId: body.orderId, contactId: contactRef.id });
       tx.set(idemRef, { bodyHash, response, createdAt: at, expireAt: deps.Timestamp.fromMillis(now.getTime() + IDEM_DAYS * 864e5) });
       return { ok: response };
@@ -197,7 +246,7 @@ async function handleShopOrder(req, deps) {
 
     if (result.conflict) throw new ApiError(409, 'IDEMPOTENCY_CONFLICT', 'Ese Idempotency-Key ya se usó con un cuerpo distinto.');
     if (result.replay) { await log(200, 'DUPLICATE'); return { status: 200, body: { ...result.replay, status: 'duplicate' }, headers: { 'Idempotent-Replayed': 'true', 'X-Request-Id': requestId } }; }
-    await log(result.ok.status === 'created' ? 201 : 200, result.ok.status === 'stale' ? 'STALE' : null);
+    await log(result.ok.status === 'created' ? 201 : 200, result.ok.status === 'stale' ? 'STALE' : repair ? 'REPAIRED' : null);
     return { status: result.ok.status === 'created' ? 201 : 200, body: result.ok, headers: { 'X-Request-Id': requestId } };
   } catch (e) {
     const err = e instanceof ApiError ? e : new ApiError(500, 'INTERNAL_ERROR', 'Error interno de Brandazo. Reintentá con el mismo cuerpo e Idempotency-Key.', { retryable: true });
@@ -207,4 +256,4 @@ async function handleShopOrder(req, deps) {
   }
 }
 
-module.exports = { handleShopOrder, monthInTZ, splitUnits, CATEGORY_UNITS };
+module.exports = { handleShopOrder, monthInTZ, splitUnits, repairBody, CATEGORY_UNITS };

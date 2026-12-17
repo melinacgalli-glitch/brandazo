@@ -14,7 +14,7 @@ async function post(p, body, idem) { const b = Buffer.from(JSON.stringify(body))
   return { status: r.status, body: await r.json() }; }
 const today = new Date().toISOString().slice(0, 10), plus = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const order = (id, code, extra = {}) => ({ schemaVersion: '1.0', eventId: `${id}:paid`, orderId: id, status: 'paid', statusAt: new Date().toISOString(), paidAt: new Date().toISOString(), currency: 'ARS',
-  totalMinor: 5670000, discountMinor: 630000, items: [{ name: 'Torta', quantity: 1, unitPriceMinor: 6300000 }], customer: { name: 'Catalina Bellezze', email: 'cata@example.com' }, ...(code ? { coupon: { code, discountMinor: 630000 } } : {}), ...extra });
+  totalMinor: 5670000, discountMinor: 630000, items: [{ name: 'Torta', category: 'Tortas', quantity: 1, unitPriceMinor: 6300000 }], customer: { name: 'Catalina Bellezze', email: 'cata@example.com' }, ...(code ? { coupon: { code, discountMinor: 630000 } } : {}), ...extra });
 before(async () => {
   admin.initializeApp({ projectId: 'demo-brandazo' }); db = admin.firestore();
   await T().collection('coupons').doc('GRACIAS-WEB1').set({ code: 'GRACIAS-WEB1', status: 'active', pct: 10, expires: plus(20), name: 'Catalina Bellezze', automation: 'primera-compra' });

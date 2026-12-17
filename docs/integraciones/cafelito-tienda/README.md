@@ -116,3 +116,17 @@ Brandazo asigna cada producto a una unidad según `items[].category` (sin import
 - La respuesta trae `order.units: [{unit, amountMinor}]`.
 - Producto sin `category` o con un valor que no está en la tabla: queda en Cafelito Cakes y la respuesta trae el aviso `UNKNOWN_CATEGORY` (el pedido se guarda igual, con 201/200).
 - Si en Brandazo se corrige a mano la unidad de un pedido, los avisos siguientes de la web (retirado, cancelado…) no la cambian.
+
+## Datos mal cargados: el pedido entra igual (desde el 17/12/2026)
+
+Una venta cobrada no se pierde por un dato secundario. Si el aviso trae un dato que no cumple el contrato y **no es esencial**, Brandazo lo saca, guarda el pedido y responde `201`/`200` con el aviso `DATA_REPAIRED` (en `warnings[].details` va el detalle de cada campo).
+
+| Caso | Qué hace Brandazo |
+|---|---|
+| Email con error de tipeo (`ana@gmail`) | Guarda el pedido; el email queda en `customerEmailRaw` del pedido y `emailInvalid` del contacto, para corregirlo a mano. |
+| `attribution.landingPage` o `source.pageUrl` que no es una dirección válida | Se ignora ese campo; el resto del origen (utm) se guarda. |
+| Campo que el contrato no conoce | Se descarta sin guardarse. |
+| Falta `paidAt` en un aviso `paid` | Usa `statusAt` y avisa `PAID_AT_ASSUMED`. |
+| Sin teléfono ni email | Entra igual, con el contacto sin forma de buscarlo. |
+
+Sigue respondiendo `422 VALIDATION_FAILED` solo si falta o está mal lo esencial: `schemaVersion`, `eventId`, `orderId`, `status`, `statusAt`, `totalMinor`, `items` (nombre, cantidad y precio) o `customer.name`.
